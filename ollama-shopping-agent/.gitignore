@@ -1,0 +1,30 @@
+# Environment & Secrets
+.env
+*.env
+.env.*
+!.env.example
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+shopping.db
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+env/
+venv/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+
+# Cache & OS
+.pytest_cache/
+.coverage
+.DS_Store
+Thumbs.db
+*.log

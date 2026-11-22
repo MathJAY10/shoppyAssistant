@@ -1,0 +1,1 @@
+Product seed catalogue is stored in backend/app/data/products.json

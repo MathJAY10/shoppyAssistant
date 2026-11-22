@@ -1,0 +1,257 @@
+[
+  {
+    "id": "P1001",
+    "name": "Samsung Double Door 253L Refrigerator",
+    "brand": "Samsung",
+    "category": "Refrigerator",
+    "price": 2299,
+    "currency": "AED",
+    "rating": 4.4,
+    "review_count": 318,
+    "stock": 7,
+    "features": [
+      "253L capacity",
+      "Frost Free",
+      "Digital Inverter",
+      "2 Star energy rating"
+    ],
+    "description": "A frost-free double-door refrigerator for small and medium households."
+  },
+  {
+    "id": "P1002",
+    "name": "Samsung 345L Convertible Refrigerator",
+    "brand": "Samsung",
+    "category": "Refrigerator",
+    "price": 3199,
+    "currency": "AED",
+    "rating": 4.6,
+    "review_count": 204,
+    "stock": 3,
+    "features": [
+      "345L capacity",
+      "Convertible freezer",
+      "Digital Inverter",
+      "Twin Cooling"
+    ],
+    "description": "A larger convertible refrigerator with flexible freezer storage."
+  },
+  {
+    "id": "P1003",
+    "name": "LG 260L Smart Inverter Refrigerator",
+    "brand": "LG",
+    "category": "Refrigerator",
+    "price": 2149,
+    "currency": "AED",
+    "rating": 4.3,
+    "review_count": 271,
+    "stock": 0,
+    "features": [
+      "260L capacity",
+      "Smart Inverter Compressor",
+      "Moist Balance Crisper",
+      "2 Star energy rating"
+    ],
+    "description": "A smart-inverter refrigerator with balanced storage."
+  },
+  {
+    "id": "P1004",
+    "name": "Whirlpool 265L Frost Free Refrigerator",
+    "brand": "Whirlpool",
+    "category": "Refrigerator",
+    "price": 1999,
+    "currency": "AED",
+    "rating": 4.1,
+    "review_count": 159,
+    "stock": 12,
+    "features": [
+      "265L capacity",
+      "Frost Free",
+      "IntelliSense Inverter",
+      "Multi Air Flow"
+    ],
+    "description": "A frost-free refrigerator with multi-airflow cooling."
+  },
+  {
+    "id": "P2001",
+    "name": "Apple MacBook Air 13-inch M3",
+    "brand": "Apple",
+    "category": "Laptop",
+    "price": 4299,
+    "currency": "AED",
+    "rating": 4.8,
+    "review_count": 522,
+    "stock": 5,
+    "features": [
+      "Apple M3",
+      "13-inch display",
+      "16GB unified memory",
+      "256GB SSD"
+    ],
+    "description": "A lightweight laptop for everyday productivity."
+  },
+  {
+    "id": "P2002",
+    "name": "Dell Inspiron 15 Intel Core i7",
+    "brand": "Dell",
+    "category": "Laptop",
+    "price": 2899,
+    "currency": "AED",
+    "rating": 4.2,
+    "review_count": 188,
+    "stock": 9,
+    "features": [
+      "Intel Core i7",
+      "15.6-inch display",
+      "16GB RAM",
+      "512GB SSD"
+    ],
+    "description": "A general-purpose 15-inch laptop with Intel Core i7."
+  },
+  {
+    "id": "P3001",
+    "name": "Sony WH-1000XM5 Wireless Headphones",
+    "brand": "Sony",
+    "category": "Headphones",
+    "price": 1199,
+    "currency": "AED",
+    "rating": 4.7,
+    "review_count": 840,
+    "stock": 14,
+    "features": [
+      "Active noise cancellation",
+      "Bluetooth",
+      "30-hour battery",
+      "Multipoint"
+    ],
+    "description": "Over-ear wireless headphones with active noise cancellation."
+  },
+  {
+    "id": "P4001",
+    "name": "Samsung Galaxy S24 Ultra 5G",
+    "brand": "Samsung",
+    "category": "Smartphone",
+    "price": 4199,
+    "currency": "AED",
+    "rating": 4.9,
+    "review_count": 680,
+    "stock": 8,
+    "features": [
+      "200MP Quad Camera",
+      "Snapdragon 8 Gen 3",
+      "6.8-inch AMOLED 120Hz",
+      "S-Pen included",
+      "5000mAh Battery"
+    ],
+    "description": "Flagship Samsung smartphone featuring titanium frame, Galaxy AI, and 200MP camera system."
+  },
+  {
+    "id": "P4002",
+    "name": "Samsung Galaxy S24 5G",
+    "brand": "Samsung",
+    "category": "Smartphone",
+    "price": 2999,
+    "currency": "AED",
+    "rating": 4.6,
+    "review_count": 420,
+    "stock": 11,
+    "features": [
+      "50MP Triple Camera",
+      "Galaxy AI",
+      "6.2-inch Dynamic AMOLED 2X",
+      "4000mAh Battery"
+    ],
+    "description": "Compact premium flagship phone with vibrant display and Galaxy AI capabilities."
+  },
+  {
+    "id": "P4003",
+    "name": "Samsung Galaxy A54 5G",
+    "brand": "Samsung",
+    "category": "Smartphone",
+    "price": 1149,
+    "currency": "AED",
+    "rating": 4.3,
+    "review_count": 510,
+    "stock": 15,
+    "features": [
+      "50MP OIS Camera",
+      "6.4-inch Super AMOLED 120Hz",
+      "5000mAh 2-day Battery",
+      "IP67 Water Resistance"
+    ],
+    "description": "Affordable Samsung phone delivering great display, dependable cameras, and long battery life."
+  },
+  {
+    "id": "P5001",
+    "name": "Apple iPhone 15 Pro Max",
+    "brand": "Apple",
+    "category": "Smartphone",
+    "price": 4699,
+    "currency": "AED",
+    "rating": 4.9,
+    "review_count": 910,
+    "stock": 6,
+    "features": [
+      "A17 Pro chip",
+      "Titanium design",
+      "48MP main camera with 5x telephoto",
+      "Action button",
+      "USB-C"
+    ],
+    "description": "Apple's top-tier phone with titanium body, periscope 5x zoom, and A17 Pro performance."
+  },
+  {
+    "id": "P5002",
+    "name": "Apple iPhone 15",
+    "brand": "Apple",
+    "category": "Smartphone",
+    "price": 3299,
+    "currency": "AED",
+    "rating": 4.7,
+    "review_count": 780,
+    "stock": 10,
+    "features": [
+      "Dynamic Island",
+      "48MP main camera",
+      "A16 Bionic chip",
+      "USB-C",
+      "All-day battery life"
+    ],
+    "description": "Mainstream Apple iPhone with Dynamic Island, high-resolution photography, and USB-C port."
+  },
+  {
+    "id": "P5003",
+    "name": "Apple iPhone 13",
+    "brand": "Apple",
+    "category": "Smartphone",
+    "price": 2099,
+    "currency": "AED",
+    "rating": 4.5,
+    "review_count": 1250,
+    "stock": 14,
+    "features": [
+      "Dual 12MP Camera with Sensor-Shift",
+      "A15 Bionic chip",
+      "Super Retina XDR display",
+      "Cinematic mode"
+    ],
+    "description": "Great value Apple iPhone offering reliable A15 Bionic speed, excellent battery life, and dual cameras."
+  },
+  {
+    "id": "P6001",
+    "name": "Google Pixel 8 Pro",
+    "brand": "Google",
+    "category": "Smartphone",
+    "price": 2899,
+    "currency": "AED",
+    "rating": 4.6,
+    "review_count": 340,
+    "stock": 5,
+    "features": [
+      "Google Tensor G3",
+      "50MP Triple Camera with Best Take",
+      "6.7-inch Super Actua display",
+      "7 years of OS updates"
+    ],
+    "description": "Google's AI-focused flagship phone with stellar computational photography and clean Android."
+  }
+]
