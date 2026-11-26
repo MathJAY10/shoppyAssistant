@@ -9,39 +9,275 @@ function getSessionId() {
   return id
 }
 const SESSION_ID = getSessionId()
+
 const suggestions = [
+  'i want to make entire work from home office setup under 100000',
   'Compare between Samsung phone and Apple phone',
+  'Add Artisan Sourdough Bread to cart',
   'Find a Samsung refrigerator under AED 2,500 that is in stock',
   'Show full details of Apple iPhone 15',
   'Show my cart'
 ]
 
-function ProductCard({ product, onAdd }) {
-  return <article className="product-card">
-    <div className="product-icon">▣</div>
-    <div className="product-info">
-      <div className="product-top">
-        <span className="brand">{product.brand}</span>
-        <span className={product.stock > 0 ? 'stock in' : 'stock out'}>
-          {product.stock > 0 ? `${product.stock} in stock` : 'Out of stock'}
-        </span>
+function getProductIcon(category = '', name = '') {
+  const c = (category || '').toLowerCase()
+  const n = (name || '').toLowerCase()
+  if (c.includes('grocery') || n.includes('bread')) return '🥖'
+  if (n.includes('butter')) return '🧈'
+  if (n.includes('jam')) return '🍓'
+  if (n.includes('sofa') || n.includes('couch')) return '🛋️'
+  if (n.includes('tv') || c.includes('television')) return '📺'
+  if (n.includes('table') || n.includes('dining')) return '🪑'
+  if (n.includes('frame') || c.includes('decor')) return '🖼️'
+  if (n.includes('kurta') || n.includes('sherwani') || c.includes('ethnic')) return '👔'
+  if (n.includes('shoe') || n.includes('mojri') || n.includes('jutti') || c.includes('footwear')) return '👞'
+  if (n.includes('watch') || c.includes('watches')) return '⌚'
+  if (n.includes('perfume') || n.includes('fragrance')) return '🧴'
+  if (n.includes('turban') || n.includes('pagdi') || n.includes('safa')) return '👑'
+  if (c.includes('furniture') || n.includes('desk')) return '🪵'
+  if (n.includes('chair')) return '🪑'
+  if (c.includes('monitor') || n.includes('monitor')) return '🖥️'
+  if (n.includes('printer')) return '🖨️'
+  if (n.includes('mouse') || n.includes('keyboard')) return '⌨️'
+  if (c.includes('phone') || n.includes('phone') || n.includes('iphone') || n.includes('galaxy')) return '📱'
+  if (c.includes('laptop') || n.includes('macbook') || n.includes('xps') || n.includes('thinkpad')) return '💻'
+  if (c.includes('refrigerator') || n.includes('refrigerator') || n.includes('fridge')) return '❄️'
+  if (c.includes('audio') || n.includes('headphone') || n.includes('earbuds') || n.includes('airpods')) return '🎧'
+  if (n.includes('dock') || n.includes('hub')) return '🔌'
+  return '📦'
+}
+
+function ProductCard({ product, onAdd, isRecommended = false }) {
+  const icon = getProductIcon(product.category, product.name)
+  return (
+    <article className={`inline-product-card ${isRecommended ? 'is-recommended' : ''}`}>
+      {isRecommended && (
+        <div className="rec-badge">
+          <span>✨ Frequently Bought Together</span>
+        </div>
+      )}
+      <div className="inline-card-top">
+        <div className="inline-product-icon">{icon}</div>
+        <div className="inline-product-meta">
+          <div className="brand-badge-row">
+            <span className="brand">{product.brand}</span>
+            <span className="dot">·</span>
+            <span className="cat">{product.category}</span>
+            <span className="pid">({product.id})</span>
+          </div>
+          <h4 className="title">{product.name}</h4>
+          <div className="rating-row">
+            <span className="stars">★ {product.rating}</span>
+            <span className="reviews">({product.review_count} ratings)</span>
+          </div>
+        </div>
       </div>
-      <h3>{product.name}</h3>
-      <p className="description">{product.description}</p>
-      <div className="features">{(product.features || []).slice(0, 3).map(f => <span key={f}>{f}</span>)}</div>
-      <div className="product-bottom">
-        <strong>{product.currency || 'AED'} {Number(product.price).toLocaleString()}</strong>
-        <span>★ {product.rating} ({product.review_count})</span>
-        <button disabled={!product.stock} onClick={() => onAdd(product)}>Add to cart</button>
+      <p className="desc">{product.description}</p>
+      {product.features?.length > 0 && (
+        <div className="features">
+          {product.features.slice(0, 3).map((f, idx) => (
+            <span key={idx}>{f}</span>
+          ))}
+        </div>
+      )}
+      <div className="inline-card-bottom">
+        <div className="price-block">
+          <span className="currency">{product.currency || 'AED'}</span>
+          <strong className="amount">{Number(product.price).toLocaleString()}</strong>
+        </div>
+        <div className="stock-info">
+          {product.stock > 0 ? (
+            <span className="stock in">✓ In Stock ({product.stock})</span>
+          ) : (
+            <span className="stock out">✕ Out of stock</span>
+          )}
+        </div>
+        <button
+          className="inline-add-btn"
+          disabled={!product.stock}
+          onClick={() => onAdd(product)}
+        >
+          🛒 Add to Cart
+        </button>
+      </div>
+    </article>
+  )
+}
+
+function ComparisonTable({ products, onAdd }) {
+  if (!products || products.length < 2) return null
+  return (
+    <div className="comparison-container">
+      <div className="comparison-header">
+        <div className="comp-title-group">
+          <span className="comp-icon">⚖️</span>
+          <strong>Side-by-Side Comparison</strong>
+        </div>
+        <span className="comp-count">{products.length} Products Compared</span>
+      </div>
+      <div className="table-responsive">
+        <table className="comparison-table">
+          <thead>
+            <tr>
+              <th className="feature-th">Feature</th>
+              {products.map(p => (
+                <th key={p.id} className="prod-th">
+                  <div className="comp-th-content">
+                    <span className="comp-th-icon">{getProductIcon(p.category, p.name)}</span>
+                    <strong className="comp-th-title">{p.name}</strong>
+                    <span className="comp-th-brand">{p.brand} ({p.id})</span>
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="row-label">Price</td>
+              {products.map(p => (
+                <td key={p.id} className="comp-price">
+                  <strong>{p.currency || 'AED'} {Number(p.price).toLocaleString()}</strong>
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td className="row-label">Customer Rating</td>
+              {products.map(p => (
+                <td key={p.id}>
+                  <span className="rating-badge">★ {p.rating}</span>
+                  <small className="rev-count"> ({p.review_count} reviews)</small>
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td className="row-label">Stock Status</td>
+              {products.map(p => (
+                <td key={p.id}>
+                  <span className={p.stock > 0 ? 'stock in' : 'stock out'}>
+                    {p.stock > 0 ? `✓ In Stock (${p.stock})` : '✕ Out of stock'}
+                  </span>
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td className="row-label">Key Specifications</td>
+              {products.map(p => (
+                <td key={p.id} className="comp-features">
+                  <ul>
+                    {(p.features || []).slice(0, 4).map((f, idx) => (
+                      <li key={idx}>{f}</li>
+                    ))}
+                  </ul>
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td className="row-label">1-Click Action</td>
+              {products.map(p => (
+                <td key={p.id} className="comp-action">
+                  <button
+                    className="comp-add-btn"
+                    disabled={!p.stock}
+                    onClick={() => onAdd(p)}
+                  >
+                    Add {p.brand} to Cart
+                  </button>
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
-  </article>
+  )
+}
+
+function MessageProducts({ trace, products, onAdd }) {
+  const { comparisonProducts, allProducts, recommendation } = useMemo(() => {
+    if (!trace?.length && !products?.length) return { comparisonProducts: [], allProducts: [], recommendation: null }
+    const addCalls = (trace || []).filter(t => t.tool === 'add_to_cart')
+    if (addCalls.length) {
+      const recs = addCalls
+        .filter(t => t.result?.success)
+        .map(t => t.result.recommendation)
+        .filter((product, index, list) => product?.id && list.findIndex(item => item?.id === product.id) === index)
+      return {
+        comparisonProducts: [],
+        allProducts: recs,
+        recommendation: recs[0] || null
+      }
+    }
+
+    let compProds = []
+    let rec = null
+    const seen = new Set()
+    const prods = []
+
+    if (trace?.length) {
+      for (const t of trace) {
+        const res = t.result
+        if (!res) continue
+        if (t.tool === 'compare_products' && res.products?.length >= 2) {
+          compProds = res.products
+        }
+        if (res.recommendation) {
+          rec = res.recommendation
+        }
+        const candidates = res.products || (res.product ? [res.product] : (res.id && res.name ? [res] : []))
+        if (Array.isArray(candidates)) {
+          for (const c of candidates) {
+            if (c?.id && !seen.has(c.id)) {
+              seen.add(c.id)
+              prods.push(c)
+            }
+          }
+        }
+      }
+    }
+
+    if (Array.isArray(products)) {
+      for (const c of products) {
+        if (c?.id && !seen.has(c.id)) {
+          seen.add(c.id)
+          prods.push(c)
+        }
+      }
+    }
+
+    return { comparisonProducts: compProds, allProducts: prods, recommendation: rec }
+  }, [trace, products])
+
+  if (!allProducts.length && !comparisonProducts.length) return null
+
+  return (
+    <div className="message-products-section">
+      {comparisonProducts.length >= 2 && (
+        <>
+          <ComparisonTable products={comparisonProducts} onAdd={onAdd} />
+          <div className="section-divider">
+            <span>Product Details & Quick Add</span>
+          </div>
+        </>
+      )}
+
+      <div className="inline-product-grid">
+        {allProducts.map(product => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            onAdd={onAdd}
+            isRecommended={recommendation?.id === product.id}
+          />
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export default function App() {
   const [messages, setMessages] = useState([{
     role: 'assistant',
-    text: 'Hi! I’m ShopMate AI. I can search the catalogue, compare products, check stock and manage your cart. What are you looking for?'
+    text: 'Hi! I’m ShopMate AI. I can search our catalog, compare products side-by-side, check stock availability, and manage your cart. What can I help you find today?'
   }])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -122,90 +358,93 @@ export default function App() {
           const jsonStr = trimmed.slice(5).trim()
           if (!jsonStr) continue
 
+          let event
           try {
-            const event = JSON.parse(jsonStr)
-
-            if (event.type === 'reset_content') {
-              accumulatedText = ''
-              setMessages(prev => {
-                const next = [...prev]
-                const last = next[next.length - 1]
-                if (last && last.role === 'assistant') {
-                  next[next.length - 1] = {
-                    ...last,
-                    text: '',
-                    status: 'Executing recovered tool...'
-                  }
-                }
-                return next
-              })
-            } else if (event.type === 'token') {
-              accumulatedText += event.content
-              setMessages(prev => {
-                const next = [...prev]
-                const last = next[next.length - 1]
-                if (last && last.role === 'assistant') {
-                  next[next.length - 1] = {
-                    ...last,
-                    text: accumulatedText,
-                    status: '',
-                    isStreaming: true
-                  }
-                }
-                return next
-              })
-            } else if (event.type === 'tool_start') {
-              const friendlyTool = event.tool.replace(/_/g, ' ')
-              setMessages(prev => {
-                const next = [...prev]
-                const last = next[next.length - 1]
-                if (last && last.role === 'assistant') {
-                  next[next.length - 1] = {
-                    ...last,
-                    status: `Calling tool: ${friendlyTool}...`
-                  }
-                }
-                return next
-              })
-            } else if (event.type === 'tool_end') {
-              accumulatedTrace = [
-                ...accumulatedTrace,
-                { tool: event.tool, arguments: event.arguments, result: event.result }
-              ]
-              setMessages(prev => {
-                const next = [...prev]
-                const last = next[next.length - 1]
-                if (last && last.role === 'assistant') {
-                  next[next.length - 1] = {
-                    ...last,
-                    trace: accumulatedTrace,
-                    status: 'Processing tool results...'
-                  }
-                }
-                return next
-              })
-            } else if (event.type === 'done') {
-              setMessages(prev => {
-                const next = [...prev]
-                const last = next[next.length - 1]
-                if (last && last.role === 'assistant') {
-                  next[next.length - 1] = {
-                    ...last,
-                    text: event.answer || accumulatedText,
-                    trace: event.tool_trace || accumulatedTrace,
-                    model: event.model,
-                    iterations: event.iterations,
-                    status: '',
-                    isStreaming: false
-                  }
-                }
-                return next
-              })
-            } else if (event.type === 'error') {
-              throw new Error(event.error)
-            }
+            event = JSON.parse(jsonStr)
           } catch (parseErr) {
             console.error('SSE line error:', parseErr)
+            continue
+          }
+
+          if (event.type === 'reset_content') {
+            accumulatedText = ''
+            setMessages(prev => {
+              const next = [...prev]
+              const last = next[next.length - 1]
+              if (last && last.role === 'assistant') {
+                next[next.length - 1] = {
+                  ...last,
+                  text: '',
+                  status: 'Executing catalog tool...'
+                }
+              }
+              return next
+            })
+          } else if (event.type === 'token') {
+            accumulatedText += event.content
+            setMessages(prev => {
+              const next = [...prev]
+              const last = next[next.length - 1]
+              if (last && last.role === 'assistant') {
+                next[next.length - 1] = {
+                  ...last,
+                  text: accumulatedText,
+                  status: '',
+                  isStreaming: true
+                }
+              }
+              return next
+            })
+          } else if (event.type === 'tool_start') {
+            const friendlyTool = event.tool.replace(/_/g, ' ')
+            setMessages(prev => {
+              const next = [...prev]
+              const last = next[next.length - 1]
+              if (last && last.role === 'assistant') {
+                next[next.length - 1] = {
+                  ...last,
+                  status: `Calling tool: ${friendlyTool}...`
+                }
+              }
+              return next
+            })
+          } else if (event.type === 'tool_end') {
+            accumulatedTrace = [
+              ...accumulatedTrace,
+              { tool: event.tool, arguments: event.arguments, result: event.result }
+            ]
+            setMessages(prev => {
+              const next = [...prev]
+              const last = next[next.length - 1]
+              if (last && last.role === 'assistant') {
+                next[next.length - 1] = {
+                  ...last,
+                  trace: accumulatedTrace,
+                  status: 'Processing tool results...'
+                }
+              }
+              return next
+            })
+          } else if (event.type === 'done') {
+            setMessages(prev => {
+              const next = [...prev]
+              const last = next[next.length - 1]
+              if (last && last.role === 'assistant') {
+                next[next.length - 1] = {
+                  ...last,
+                  text: event.answer || accumulatedText,
+                  trace: event.tool_trace || accumulatedTrace,
+                  products: event.products || [],
+                  model: event.model,
+                  iterations: event.iterations,
+                  status: '',
+                  isStreaming: false
+                }
+              }
+              return next
+            })
+          } else if (event.type === 'error') {
+            throw new Error(event.error)
           }
         }
       }
@@ -240,7 +479,12 @@ export default function App() {
       const data = await r.json()
       if (!r.ok) throw new Error(data.detail || 'Could not add item')
       await refreshCart()
-      setMessages(prev => [...prev, { role: 'assistant', text: data.message }])
+      const answer = `Added ${product.name} to your cart.${data.recommendation ? ` Would you also like to add ${data.recommendation.name}?` : ''}`
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        text: answer,
+        trace: [{ tool: 'add_to_cart', arguments: { product_id: product.id }, result: data }]
+      }])
     } catch (e) {
       setMessages(prev => [...prev, { role: 'assistant', text: e.message }])
     }
@@ -251,139 +495,135 @@ export default function App() {
     await refreshCart()
   }
 
-  const latestProducts = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const trace = messages[i].trace || []
-      for (let j = trace.length - 1; j >= 0; j--) {
-        const result = trace[j].result
-        if (result?.products?.length) return result.products
-        if (result?.product?.id) return [result.product]
-        if (result?.id && result?.name) return [result]
-      }
-    }
-    return []
-  }, [messages])
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand-lockup">
+          <div className="logo">✦</div>
+          <div>
+            <strong>ShopMate AI</strong>
+            <small>Ollama Autonomous Shopping Agent</small>
+          </div>
+        </div>
+        <div className="top-actions">
+          <span className={`api-pill ${apiStatus}`}><i /> API {apiStatus}</span>
+          <button className="cart-button" onClick={() => setCartOpen(!cartOpen)}>
+            🛒 Cart <b>{cart.item_count}</b>
+          </button>
+        </div>
+      </header>
 
-  return <div className="app-shell">
-    <header className="topbar">
-      <div className="brand-lockup">
-        <div className="logo">✦</div>
-        <div>
-          <strong>ShopMate AI</strong>
-          <small>Ollama streaming tool-calling shopping agent</small>
-        </div>
-      </div>
-      <div className="top-actions">
-        <span className={`api-pill ${apiStatus}`}><i /> API {apiStatus}</span>
-        <button className="cart-button" onClick={() => setCartOpen(!cartOpen)}>Cart <b>{cart.item_count}</b></button>
-      </div>
-    </header>
-    <main className="layout">
-      <section className="chat-panel">
-        <div className="chat-heading">
-          <div>
-            <p className="eyebrow">PERSONAL SHOPPING AGENT</p>
-            <h1>What are we shopping for?</h1>
-            <p>The model chooses tools; your backend safely executes them with real-time streaming.</p>
-          </div>
-          <div className="bot-avatar">✦</div>
-        </div>
-        <div className="conversation">
-          {messages.map((m, i) => <div className={`message-row ${m.role}`} key={i}>
-            {m.role === 'assistant' && <div className="mini-avatar">✦</div>}
-            <div className="bubble">
-              {m.status && <div className="streaming-status"><i /> {m.status}</div>}
-              {m.text && <div className="message-text">{m.text}</div>}
-              {m.role === 'assistant' && !busy && /add (this|it|them|to) .*cart\?/i.test(m.text) && (
-                <button className="quick-add-btn" onClick={() => sendMessage("yes add to cart")}>
-                  🛒 Yes, add to cart
-                </button>
-              )}
-              {m.isStreaming && !m.text && !m.status && <div className="typing"><span/><span/><span/></div>}
-              {m.trace?.length > 0 && <details className="tool-details">
-                <summary>Tool calls ({m.trace.length}) · {m.iterations || m.trace.length} model step(s)</summary>
-                {m.trace.map((t, j) => <div className="tool-call" key={j}>
-                  <b>{t.tool}</b>
-                  <code>{JSON.stringify(t.arguments)}</code>
-                  <pre>{JSON.stringify(t.result, null, 2)}</pre>
-                </div>)}
-              </details>}
-              {m.model && <div className="message-meta">Ollama · {m.model}</div>}
+      <main className="layout-single">
+        <section className="chat-panel">
+          <div className="chat-heading">
+            <div>
+              <p className="eyebrow">PERSONAL SHOPPING AGENT</p>
+              <h1>What can I help you find today?</h1>
+              <p>Search products, compare options side-by-side, get bundle recommendations, and add to cart directly.</p>
             </div>
-          </div>)}
-          <div ref={bottomRef}/>
-        </div>
-        <div className="composer-area">
-          <div className="suggestions">
-            {suggestions.map(s => <button key={s} onClick={() => sendMessage(s)}>{s}</button>)}
+            <div className="bot-avatar">✦</div>
           </div>
-          <form className="composer" onSubmit={e => { e.preventDefault(); sendMessage() }}>
-            <input
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              placeholder="Ask to search, compare, check stock or manage cart..."
-            />
-            <button type="submit" disabled={!input.trim() || busy}>➤</button>
-          </form>
-          <p className="disclaimer">Local LLM · Real-time streaming · PostgreSQL/SQLite catalog · Demo data</p>
-        </div>
-      </section>
-      <aside className="results-panel">
-        <div className="section-head">
-          <div>
-            <p className="eyebrow">DISCOVER</p>
-            <h2>Product matches</h2>
+
+          <div className="conversation">
+            {messages.map((m, i) => (
+              <div className={`message-row ${m.role}`} key={i}>
+                {m.role === 'assistant' && <div className="mini-avatar">✦</div>}
+                <div className="bubble-wrapper">
+                  <div className="bubble">
+                    {m.status && <div className="streaming-status"><i /> {m.status}</div>}
+                    {m.text && <div className="message-text">{m.text}</div>}
+
+                    {m.role === 'assistant' && !busy && /add (this|it|them|to) .*cart\?/i.test(m.text) && (
+                      <button className="quick-add-btn" onClick={() => sendMessage("yes add to cart")}>
+                        🛒 Yes, add to cart
+                      </button>
+                    )}
+
+                    {m.isStreaming && !m.text && !m.status && (
+                      <div className="typing"><span/><span/><span/></div>
+                    )}
+
+                    {m.trace?.length > 0 && (
+                      <details className="tool-details">
+                        <summary>Tool calls ({m.trace.length}) · {m.iterations || m.trace.length} step(s)</summary>
+                        {m.trace.map((t, j) => (
+                          <div className="tool-call" key={j}>
+                            <b>{t.tool}</b>
+                            <code>{JSON.stringify(t.arguments)}</code>
+                            <pre>{JSON.stringify(t.result, null, 2)}</pre>
+                          </div>
+                        ))}
+                      </details>
+                    )}
+
+                    {m.model && <div className="message-meta">Ollama · {m.model}</div>}
+                  </div>
+
+                  {/* Inline Product Cards and Comparison Table directly in Chat */}
+                  {m.role === 'assistant' && (
+                    <MessageProducts trace={m.trace} products={m.products} onAdd={addProduct} />
+                  )}
+                </div>
+              </div>
+            ))}
+            <div ref={bottomRef} />
           </div>
-          <span className="count">{latestProducts.length}</span>
-        </div>
-        {latestProducts.length ? (
-          <div className="product-list">
-            {latestProducts.map(p => <ProductCard key={p.id} product={p} onAdd={addProduct}/>)}
+
+          <div className="composer-area">
+            <div className="suggestions">
+              {suggestions.map(s => (
+                <button key={s} onClick={() => sendMessage(s)}>{s}</button>
+              ))}
+            </div>
+            <form className="composer" onSubmit={e => { e.preventDefault(); sendMessage() }}>
+              <input
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                placeholder="Ask to search, compare, recommend bundles, check stock or manage cart..."
+              />
+              <button type="submit" disabled={!input.trim() || busy}>➤</button>
+            </form>
+            <p className="disclaimer">Local LLM (Llama 3.2 3B) · Real-time SSE Streaming · Inline Comparison Tables & Product Cards</p>
           </div>
-        ) : (
-          <div className="empty-discover">
-            <div className="empty-icon">⌕</div>
-            <h3>Your results will appear here</h3>
-            <p>Ask for a product by brand, category, budget or feature. The assistant will call catalogue tools.</p>
-          </div>
-        )}
-        <div className="catalog-note">
-          <strong>Demo catalogue</strong>
-          <p>Seed data includes refrigerators, laptops, smartphones, and headphones.</p>
-        </div>
-      </aside>
-    </main>
-    {cartOpen && <div className="drawer-backdrop" onClick={() => setCartOpen(false)}>
-      <aside className="cart-drawer" onClick={e => e.stopPropagation()}>
-        <div className="drawer-head">
-          <div>
-            <p className="eyebrow">YOUR SELECTION</p>
-            <h2>Shopping cart</h2>
-          </div>
-          <button className="close" onClick={() => setCartOpen(false)}>×</button>
-        </div>
-        {!cart.items.length ? (
-          <div className="cart-empty">Your cart is empty. Ask the assistant to find something.</div>
-        ) : (
-          <div className="cart-lines">
-            {cart.items.map(item => <div className="cart-line" key={item.id}>
+        </section>
+      </main>
+
+      {cartOpen && (
+        <div className="drawer-backdrop" onClick={() => setCartOpen(false)}>
+          <aside className="cart-drawer" onClick={e => e.stopPropagation()}>
+            <div className="drawer-head">
               <div>
-                <strong>{item.name}</strong>
-                <small>Qty {item.quantity} · AED {item.price.toLocaleString()} each</small>
+                <p className="eyebrow">YOUR SELECTION</p>
+                <h2>Shopping cart</h2>
               </div>
-              <div className="line-end">
-                <b>AED {item.line_total.toLocaleString()}</b>
-                <button onClick={() => removeProduct(item.id)}>Remove</button>
+              <button className="close" onClick={() => setCartOpen(false)}>×</button>
+            </div>
+            {!cart.items.length ? (
+              <div className="cart-empty">Your cart is empty. Ask the assistant to find something.</div>
+            ) : (
+              <div className="cart-lines">
+                {cart.items.map(item => (
+                  <div className="cart-line" key={item.id}>
+                    <div>
+                      <strong>{item.name}</strong>
+                      <small>Qty {item.quantity} · AED {item.price.toLocaleString()} each</small>
+                    </div>
+                    <div className="line-end">
+                      <b>AED {item.line_total.toLocaleString()}</b>
+                      <button onClick={() => removeProduct(item.id)}>Remove</button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>)}
-          </div>
-        )}
-        <div className="cart-total">
-          <span>Subtotal</span>
-          <strong>AED {Number(cart.subtotal).toLocaleString()}</strong>
+            )}
+            <div className="cart-total">
+              <span>Subtotal</span>
+              <strong>AED {Number(cart.subtotal).toLocaleString()}</strong>
+            </div>
+            <p className="cart-footnote">Cart persists for this browser session. Checkout is simulated.</p>
+          </aside>
         </div>
-        <p className="cart-footnote">Cart persists for this browser session. Checkout is not enabled.</p>
-      </aside>
-    </div>}
-  </div>
+      )}
+    </div>
+  )
 }

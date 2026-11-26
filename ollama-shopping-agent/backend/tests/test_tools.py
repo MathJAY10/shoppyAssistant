@@ -55,6 +55,31 @@ def test_search_phone_matches_smartphones(db_session):
     brands = {p["brand"] for p in result["products"]}
     assert "Samsung" in brands
 
+def test_search_living_room_setup_components(db_session):
+    expected_products = {
+        "sofa": "P9001",
+        "tv": "P9002",
+        "coffee table": "P9010",
+        "tv console": "P9011",
+        "floor lamp": "P9012",
+        "area rug": "P9013",
+        "accent chair": "P9014",
+    }
+
+    for query, product_id in expected_products.items():
+        results = execute_tool("search_products", {"query": query, "in_stock": True}, db_session, "living_room_search")
+        assert product_id in {product["id"] for product in results["products"]}, query
+
+def test_search_desk_and_desk_lamp(db_session):
+    desk = execute_tool("search_products", {"query": "writing desk", "in_stock": True}, db_session, "desk_search")
+    lamp = execute_tool("search_products", {"query": "desk lamp", "in_stock": True}, db_session, "desk_search")
+    assert "P9015" in {product["id"] for product in desk["products"]}
+    assert "P9016" in {product["id"] for product in lamp["products"]}
+
+def test_search_products_rejects_empty_query(db_session):
+    result = execute_tool("search_products", {"query": ""}, db_session, "empty_search")
+    assert result == {"error": "Search query must not be empty"}
+
 def test_compare_samsung_and_apple_phones(db_session):
     result = execute_tool("compare_products", {"query": "between samsung phone and apple phone"}, db_session, "test_session")
     assert "products" in result
@@ -93,6 +118,36 @@ def test_cart_operations(db_session):
     # 4. Verify empty cart
     cart_after = execute_tool("get_cart", {}, db_session, session_id)
     assert cart_after["item_count"] == 0
+
+def test_complementary_recommendations_stop_after_one_step(db_session):
+    session_id = "test_one_step_recommendations"
+
+    bread = execute_tool("add_to_cart", {"product_id": "P7001"}, db_session, session_id)
+    assert bread["recommendation"]["id"] == "P7002"
+
+    butter = execute_tool("add_to_cart", {"product_id": "P7002"}, db_session, session_id)
+    assert butter["recommendation"] is None
+
+    desk = execute_tool("add_to_cart", {"product_id": "P8001"}, db_session, session_id)
+    assert desk["recommendation"]["id"] == "P8002"
+
+    chair = execute_tool("add_to_cart", {"product_id": "P8002"}, db_session, session_id)
+    assert chair["recommendation"] is None
+
+    laptop = execute_tool("add_to_cart", {"product_id": "P2001"}, db_session, session_id)
+    assert laptop["recommendation"]["id"] == "P8004"
+
+    keyboard_combo = execute_tool("add_to_cart", {"product_id": "P8004"}, db_session, session_id)
+    assert keyboard_combo["recommendation"] is None
+
+def test_complementary_item_already_in_cart_is_not_recommended(db_session):
+    session_id = "test_existing_complementary"
+    headphones = execute_tool("add_to_cart", {"product_id": "P3001"}, db_session, session_id)
+    assert headphones["success"] is True
+
+    phone = execute_tool("add_to_cart", {"product_id": "P5002"}, db_session, session_id)
+    assert phone["success"] is True
+    assert phone["recommendation"] is None
 
 def test_unknown_tool(db_session):
     res = execute_tool("unauthorized_tool", {}, db_session, "test_session")

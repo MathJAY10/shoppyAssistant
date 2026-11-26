@@ -146,10 +146,16 @@ cp .env.example .env
 docker compose up --build
 ```
 
+Docker Compose serves the frontend at http://localhost:5174 by default, keeping it separate from a local Vite server on port `5173`. Set `FRONTEND_PORT` to use another available host port.
+The Docker backend API is available at http://localhost:8002 by default, keeping it separate from a local backend on port `8000`. Set `BACKEND_PORT` to use another available host port; the frontend container continues to reach the backend over Docker's internal network.
+The Docker backend connects to Ollama at `http://host.docker.internal:18080` by default. Set `OLLAMA_DOCKER_BASE_URL` if Ollama is exposed on a different host port; `OLLAMA_BASE_URL` is for running the backend directly on the host.
+
 To stop containers:
 ```bash
 docker compose down
 ```
+
+If host port `5432` is already in use, set `POSTGRES_PORT` to an available port before starting Compose (for example, `$env:POSTGRES_PORT=5439` in PowerShell or `POSTGRES_PORT=5439` in Bash).
 
 ---
 

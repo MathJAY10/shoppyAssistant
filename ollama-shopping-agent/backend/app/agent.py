@@ -6,30 +6,34 @@ from sqlalchemy.orm import Session
 from .config import OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TIMEOUT_SECONDS, MAX_TOOL_ITERATIONS
 from .tools import TOOL_DEFINITIONS, execute_tool
 
-SYSTEM_PROMPT = """You are ShopMate, a helpful ecommerce shopping assistant.
-You have real-time live tools for searching products, product details, comparison, stock availability and cart operations.
-Always use tools whenever the user asks for catalogue facts, suggestions, comparisons, stock, or cart actions. Never guess facts.
+SYSTEM_PROMPT = """You are ShopMate AI. For any broad, multi-item, or goal-oriented request, first decompose the user's goal into individual product types/components, then call `search_products` separately for each component to check actual inventory. Only recommend products returned by your tools, never invent items, and keep the total selection within the user's budget.
 
 CRITICAL RULES:
-1. DIRECT "ADD TO CART" ACTIONS:
-   - When the user asks to add an item to the cart (e.g. "can u add whirlpool refrigerator", "add whirlpool", "add to cart", "add it", "yes add to cart", "put P1004 in cart"):
+1. MULTI-ITEM & GOAL-ORIENTED DECOMPOSITION:
+   - When the user asks for multiple items, a setup, an outfit, or a room bundle, break down the request into separate components and invoke `search_products` for each component.
+   - Decide which components belong in the requested setup based on the user's wording; do not use a fixed room/component checklist.
+   - Search each chosen component separately using a non-empty, specific product-type query. Never repeat an empty or broad query as a substitute for component searches.
+   - Pass `in_stock: true` when the user asks for available items. Use tool-returned prices and ensure the sum of selected products is within the user's total budget before recommending the bundle.
+   - You can execute multiple tool calls across iterations to assemble the complete recommendation.
+   - Only recommend products returned by your tools. Never invent or hallucinate items or brands.
+   - Present the recommended products clearly with their exact names, prices in AED, Product IDs in parentheses, and key specifications.
+
+2. DIRECT "ADD TO CART" ACTIONS & CROSS-SELLING:
+   - When the user asks to add an item to the cart (e.g. "add bread", "add whirlpool", "buy this", "add to cart", "yes add to cart"):
      You MUST IMMEDIATELY call `add_to_cart`.
-     You can pass either the Product ID (e.g. 'P1004') OR the product name / search keywords (e.g. 'Whirlpool refrigerator') directly as `product_id`.
-   - NEVER show comparisons, never list product specs to compare, and never ask "Which one would you like to add?" when the user has already told you which product to add!
-   - DO NOT confuse an "add" command with a comparison. If the user says "add whirlpool refrigerator", add Whirlpool to the cart immediately.
-   - In your final response, confirm that the item has been added to the cart, mention its price and current cart summary.
-2. COMPARISON REQUESTS:
-   - ONLY show comparisons or call `compare_products` when the user explicitly asks to "compare", "what is the difference", or "suggest more options".
-3. INVOKE TOOLS VIA FUNCTION CALLS ONLY:
-   - When calling a tool, you MUST use the structured tool call interface.
-   - NEVER write function calls, JSON objects, or schemas in your conversational text message.
-   - NEVER say "Here is a function call", "we need to call a function", or output {"name": ...} in text.
-4. Product IDs:
-   - Always include the Product ID (e.g. P1001, P1004) in parentheses next to the product name.
-5. Multi-turn Follow-ups:
-   - When the user says "add it", "add to cart", "yes", or references a product from previous messages, locate its Product ID from conversation history and invoke `add_to_cart`.
-6. Currency and facts:
-   - Always use the currency (AED) and prices returned by tools. Be concise, organized, and friendly.
+   - After the tool call, only suggest the fixed complementary product returned by the tool. Never search for, invent, or suggest other complementary products.
+
+3. COMPARISON REQUESTS:
+   - When the user asks to compare products, call `compare_products`.
+   - In your final response, provide a clean markdown comparison table comparing Product, Brand, Price (AED), Rating, Stock, and Key Features.
+
+4. INVOKE TOOLS VIA FUNCTION CALLS ONLY:
+   - When calling a tool, use the structured tool call interface.
+   - Never write function calls, JSON objects, or schemas in your conversational text message.
+
+5. PRODUCT IDS & CURRENCY:
+   - Always include the Product ID (e.g. P1001, P9001) in parentheses next to the product name.
+   - Always use currency AED and actual prices returned by tools.
 """
 
 def extract_tool_calls_from_text(content: str) -> list[dict]:
@@ -113,6 +117,31 @@ def format_history(history: list | None) -> list[dict]:
             formatted.append({"role": role, "content": str(content).strip()})
     return formatted[-8:]
 
+def build_cart_add_response(result: dict, trace: list, iterations: int) -> dict:
+    product = result.get("product") if result.get("success") else None
+    recommendation = result.get("recommendation") if product else None
+    if product:
+        quantity = int(trace[-1].get("arguments", {}).get("quantity", 1))
+        answer = (
+            f"Added {product['name']} to your cart."
+            if quantity == 1
+            else f"Added {quantity} × {product['name']} to your cart."
+        )
+        if recommendation:
+            answer += f" Would you also like to add {recommendation['name']}?"
+        products = [recommendation] if recommendation else []
+    else:
+        answer = result.get("message", "I couldn't add that item to your cart.")
+        products = []
+
+    return {
+        "answer": answer,
+        "tool_trace": trace,
+        "products": products,
+        "model": OLLAMA_MODEL,
+        "iterations": iterations,
+    }
+
 async def run_agent(message: str, session_id: str, db: Session, history: list | None = None):
     """
     Non-streaming multi-step agent execution loop.
@@ -130,6 +159,7 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
         {"role": "user", "content": message},
     ]
     trace = []
+    collected_products: dict[str, dict] = {}
     async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT_SECONDS) as client:
         for iteration in range(MAX_TOOL_ITERATIONS):
             response = await client.post(
@@ -160,11 +190,22 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
                         tool_calls = [{"id": f"call_auto_add_{target_pid}", "function": {"name": "add_to_cart", "arguments": {"product_id": target_pid}}}]
                         assistant_message["tool_calls"] = tool_calls
                         assistant_message["content"] = ""
+                elif not trace:
+                    low_m = message.lower()
+                    if any(c in low_m for c in ["compare", " vs ", "versus", "between"]):
+                        tool_calls = [{"id": "call_auto_compare", "function": {"name": "compare_products", "arguments": {"query": message}}}]
+                        assistant_message["tool_calls"] = tool_calls
+                        assistant_message["content"] = ""
+                    elif any(k in low_m for k in ["find", "search", "show", "suggest", "recommend", "look", "need", "want", "under", "buy", "outfit", "setup", "items"]):
+                        tool_calls = [{"id": "call_auto_search", "function": {"name": "search_products", "arguments": {"query": message}}}]
+                        assistant_message["tool_calls"] = tool_calls
+                        assistant_message["content"] = ""
                 
                 if not tool_calls:
                     return {
                         "answer": assistant_message.get("content", "").strip() or "I couldn't generate a response.",
                         "tool_trace": trace,
+                        "products": list(collected_products.values()),
                         "model": OLLAMA_MODEL,
                         "iterations": iteration + 1,
                     }
@@ -186,6 +227,23 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
 
                 result = execute_tool(name, arguments, db, session_id)
                 trace.append({"tool": name, "arguments": arguments, "result": result})
+
+                if name == "add_to_cart":
+                    return build_cart_add_response(result, trace, iteration + 1)
+
+                # Capture products from tool result into deduplicated collected_products
+                if isinstance(result, dict):
+                    if "products" in result and isinstance(result["products"], list):
+                        for p in result["products"]:
+                            if isinstance(p, dict) and "id" in p:
+                                collected_products[p["id"]] = p
+                    if "product" in result and isinstance(result["product"], dict) and "id" in result["product"]:
+                        collected_products[result["product"]["id"]] = result["product"]
+                    if "recommendation" in result and isinstance(result["recommendation"], dict) and "id" in result["recommendation"]:
+                        collected_products[result["recommendation"]["id"]] = result["recommendation"]
+                    if "id" in result and "name" in result:
+                        collected_products[result["id"]] = result
+
                 messages.append({
                     "role": "tool",
                     "tool_name": name,
@@ -195,6 +253,7 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
     return {
         "answer": "I reached the maximum number of tool steps. Please narrow the request or ask me to continue.",
         "tool_trace": trace,
+        "products": list(collected_products.values()),
         "model": OLLAMA_MODEL,
         "iterations": MAX_TOOL_ITERATIONS,
         "limit_reached": True,
@@ -218,6 +277,7 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
         {"role": "user", "content": message},
     ]
     trace = []
+    collected_products: dict[str, dict] = {}
     
     timeout_config = httpx.Timeout(OLLAMA_TIMEOUT_SECONDS, connect=30.0, read=OLLAMA_TIMEOUT_SECONDS, write=30.0)
     try:
@@ -270,6 +330,17 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
                         yield f"data: {json.dumps({'type': 'reset_content'})}\n\n"
                         assistant_content = ""
 
+                if not tool_calls and not trace:
+                    low_m = message.lower()
+                    if any(c in low_m for c in ["compare", " vs ", "versus", "between"]):
+                        tool_calls = [{"id": "call_auto_compare", "function": {"name": "compare_products", "arguments": {"query": message}}}]
+                        yield f"data: {json.dumps({'type': 'reset_content'})}\n\n"
+                        assistant_content = ""
+                    elif any(k in low_m for k in ["find", "search", "show", "suggest", "recommend", "look", "need", "want", "under", "buy", "outfit", "setup", "items"]):
+                        tool_calls = [{"id": "call_auto_search", "function": {"name": "search_products", "arguments": {"query": message}}}]
+                        yield f"data: {json.dumps({'type': 'reset_content'})}\n\n"
+                        assistant_content = ""
+
                 asst_message = {"role": "assistant"}
                 if assistant_content:
                     asst_message["content"] = assistant_content
@@ -278,7 +349,7 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
                 messages.append(asst_message)
 
                 if not tool_calls:
-                    yield f"data: {json.dumps({'type': 'done', 'answer': assistant_content.strip(), 'tool_trace': trace, 'model': OLLAMA_MODEL, 'iterations': iteration + 1})}\n\n"
+                    yield f"data: {json.dumps({'type': 'done', 'answer': assistant_content.strip(), 'tool_trace': trace, 'products': list(collected_products.values()), 'model': OLLAMA_MODEL, 'iterations': iteration + 1})}\n\n"
                     return
 
                 for call in tool_calls:
@@ -297,6 +368,27 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
                     yield f"data: {json.dumps({'type': 'tool_start', 'tool': name, 'arguments': arguments})}\n\n"
                     result = execute_tool(name, arguments, db, session_id)
                     trace.append({"tool": name, "arguments": arguments, "result": result})
+
+                    if name == "add_to_cart":
+                        yield f"data: {json.dumps({'type': 'tool_end', 'tool': name, 'result': result})}\n\n"
+                        completion = build_cart_add_response(result, trace, iteration + 1)
+                        yield f"data: {json.dumps({'type': 'token', 'content': completion['answer']})}\n\n"
+                        yield f"data: {json.dumps({'type': 'done', **completion})}\n\n"
+                        return
+
+                    # Capture products from tool result into deduplicated collected_products
+                    if isinstance(result, dict):
+                        if "products" in result and isinstance(result["products"], list):
+                            for p in result["products"]:
+                                if isinstance(p, dict) and "id" in p:
+                                    collected_products[p["id"]] = p
+                        if "product" in result and isinstance(result["product"], dict) and "id" in result["product"]:
+                            collected_products[result["product"]["id"]] = result["product"]
+                        if "recommendation" in result and isinstance(result["recommendation"], dict) and "id" in result["recommendation"]:
+                            collected_products[result["recommendation"]["id"]] = result["recommendation"]
+                        if "id" in result and "name" in result:
+                            collected_products[result["id"]] = result
+
                     yield f"data: {json.dumps({'type': 'tool_end', 'tool': name, 'result': result})}\n\n"
 
                     messages.append({
@@ -307,7 +399,7 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
 
             limit_text = "I reached the maximum number of tool steps. Please narrow the request or ask me to continue."
             yield f"data: {json.dumps({'type': 'token', 'content': limit_text})}\n\n"
-            yield f"data: {json.dumps({'type': 'done', 'answer': limit_text, 'tool_trace': trace, 'model': OLLAMA_MODEL, 'iterations': MAX_TOOL_ITERATIONS, 'limit_reached': True})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', 'answer': limit_text, 'tool_trace': trace, 'products': list(collected_products.values()), 'model': OLLAMA_MODEL, 'iterations': MAX_TOOL_ITERATIONS, 'limit_reached': True})}\n\n"
 
     except Exception as exc:
         import traceback

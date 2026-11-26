@@ -14,6 +14,7 @@ SYNONYMS = {
     "phone": "smartphone",
     "phones": "smartphone",
     "mobile": "smartphone",
+    "chairs": "chair",
     "cellphone": "smartphone",
     "fridge": "refrigerator",
     "fridges": "refrigerator",
@@ -27,6 +28,33 @@ SYNONYMS = {
     "headphones": "headphones",
     "earphone": "headphones",
     "earphones": "headphones",
+    "screen": "monitor",
+    "display": "monitor",
+    "toast": "bread",
+    "loaf": "bread",
+    "breads": "bread",
+    "butters": "butter",
+    "desks": "desk",
+    "chairs": "chair",
+    "printers": "printer",
+    "scanners": "printer",
+    "sofas": "sofa",
+    "couch": "sofa",
+    "couches": "sofa",
+    "televisions": "tv",
+    "tvs": "tv",
+    "tables": "table",
+    "frames": "frame",
+    "kurtas": "kurta",
+    "sherwanis": "sherwani",
+    "shoes": "shoe",
+    "juttis": "mojri",
+    "watches": "watch",
+    "perfumes": "perfume",
+    "fragrance": "perfume",
+    "turbans": "turban",
+    "pagdis": "pagdi",
+    "safas": "safa",
 }
 
 KNOWN_BRANDS = {
@@ -37,6 +65,20 @@ KNOWN_BRANDS = {
     "whirlpool": "Whirlpool",
     "dell": "Dell",
     "google": "Google",
+    "flexispot": "FlexiSpot",
+    "ergomax": "ErgoMax",
+    "logitech": "Logitech",
+    "hp": "HP",
+    "anker": "Anker",
+    "baker": "Baker's Choice",
+    "lurpak": "Lurpak",
+    "bonne": "Bonne Maman",
+    "homestyle": "HomeStyle",
+    "artdecor": "ArtDecor",
+    "manyavar": "Manyavar",
+    "royalcraft": "RoyalCraft",
+    "titan": "Titan",
+    "ajmal": "Ajmal",
 }
 
 KNOWN_CATEGORIES = {
@@ -44,12 +86,37 @@ KNOWN_CATEGORIES = {
     "fridge": "Refrigerator",
     "refregerator": "Refrigerator",
     "laptop": "Laptop",
+    "laptops": "Laptop",
     "headphones": "Headphones",
     "headphone": "Headphones",
     "earphones": "Headphones",
     "smartphone": "Smartphone",
+    "smartphones": "Smartphone",
     "phone": "Smartphone",
+    "phones": "Smartphone",
     "mobile": "Smartphone",
+    "monitor": "Monitor",
+    "monitors": "Monitor",
+    "mouse": "Accessories",
+    "keyboard": "Accessories",
+    "dock": "Accessories",
+    "hub": "Accessories",
+    "printer": "Printer",
+    "bread": "Grocery",
+    "butter": "Grocery",
+    "jam": "Grocery",
+    "grocery": "Grocery",
+}
+
+COMPLEMENTARY_MAP = {
+    "P7001": "P7002",  # Bread -> Butter
+    "P2001": "P8004",  # MacBook Air -> Logitech MX Master Mouse/Keyboard
+    "P2002": "P8004",  # Dell Inspiron -> Logitech MX Master Combo
+    "P8001": "P8002",  # Standing Desk -> Ergonomic Office Chair
+    "P8003": "P8006",  # 4K Monitor -> USB-C Docking Hub
+    "P4001": "P3001",  # Galaxy S24 Ultra -> Sony Noise Canceling Headphones
+    "P5001": "P3001",  # iPhone 15 Pro Max -> Sony Headphones
+    "P5002": "P3001",  # iPhone 15 -> Sony Headphones
 }
 
 def product_dict(p: Product):
@@ -71,25 +138,12 @@ def product_dict(p: Product):
         "description": p.description,
     }
 
-def search_products(db: Session, query: str = "", max_price: float | None = None, brand: str | None = None, in_stock: bool = False):
+def search_products(db: Session, query: str = "", max_price: float | None = None, brand: str | None = None, in_stock: bool = False, limit: int = 20):
     """
     TOOL: search_products
     
-    Searches the product catalog based on user queries, budget, brand, and stock status.
-    
-    Logic & Pipeline:
-    1. Query Preprocessing & NLP Normalization:
-       - Strips noise/punctuation, eliminates conversational stopwords ('find', 'under', 'budget', etc.).
-       - Resolves colloquial synonyms (e.g., 'fridge' -> 'refrigerator', 'phone' -> 'smartphone').
-       - Automatically detects and isolates brand names (e.g. 'Samsung') and categories (e.g. 'Refrigerator')
-         even if the LLM forgot to pass them in the dedicated filter arguments.
-    2. SQL Query Construction:
-       - Uses parameterized SQLAlchemy filters (protecting against SQL injection).
-       - Applies brand filtering, category filtering, maximum price constraints, and stock availability.
-       - Matches any remaining descriptive terms against product name, description, and feature tags.
-    3. Output & Performance:
-       - Orders results by rating descending for relevance.
-       - Limits results to prevent excessive memory usage.
+    Searches the product catalog dynamically across name, description, and category
+    with optional max_price, in_stock, and limit constraints.
     """
     detected_brand = brand.strip() if brand else None
     detected_category = None
@@ -112,31 +166,32 @@ def search_products(db: Session, query: str = "", max_price: float | None = None
             elif canonical in KNOWN_CATEGORIES and not detected_category:
                 detected_category = KNOWN_CATEGORIES[canonical]
             
-            # Keep any general descriptive keyword (e.g. 'pro', 'inverter', 'wireless')
+            # Keep descriptive keyword
             if clean_t not in KNOWN_BRANDS and clean_t not in KNOWN_CATEGORIES and canonical not in KNOWN_CATEGORIES:
                 remaining_terms.append(canonical)
 
-    # Step 2: Build parameterized query
+    # Step 2: Build parameterized query across name, description, category, and features
     stmt = select(Product)
     if detected_brand:
         stmt = stmt.where(Product.brand.ilike(f"%{detected_brand}%"))
     if detected_category:
         stmt = stmt.where(Product.category.ilike(f"%{detected_category}%"))
-    if max_price is not None:
+    if max_price is not None and max_price > 0:
         stmt = stmt.where(Product.price <= max_price)
     if in_stock:
         stmt = stmt.where(Product.stock > 0)
 
-    # Filter by remaining descriptive keywords (capped to prevent query explosion)
+    # Dynamic search across name, description, category, and features
     for term in remaining_terms[:5]:
         stmt = stmt.where(or_(
             Product.name.ilike(f"%{term}%"),
             Product.description.ilike(f"%{term}%"),
+            Product.category.ilike(f"%{term}%"),
             Product.features_json.ilike(f"%{term}%"),
         ))
 
-    # Step 3: Execute query sorted by user rating, bounded to 20 products
-    results = db.scalars(stmt.order_by(Product.rating.desc()).limit(20)).all()
+    # Step 3: Execute query sorted by user rating, bounded by limit
+    results = db.scalars(stmt.order_by(Product.rating.desc()).limit(max(1, min(limit, 50)))).all()
     return [product_dict(p) for p in results]
 
 def get_product_details(db: Session, product_id: str):
@@ -341,12 +396,28 @@ def add_to_cart(db: Session, session_id: str, product_id: str, quantity: int = 1
         return {"success": False, "message": f"Database error adding to cart: {str(exc)[:100]}"}
 
     d = product_dict(p)
+    return_products = [d]
+    rec_dict = None
+    comp_id = COMPLEMENTARY_MAP.get(p.id)
+    if comp_id:
+        comp_prod = db.get(Product, comp_id)
+        comp_in_cart = db.scalar(
+            select(CartItem).where(
+                CartItem.session_id == session_id,
+                CartItem.product_id == comp_id,
+            )
+        )
+        if comp_prod and comp_prod.stock > 0 and not comp_in_cart:
+            rec_dict = product_dict(comp_prod)
+            return_products.append(rec_dict)
+
     return {
         "success": True,
         "message": f"Added {quantity} × {p.name} to cart",
         "cart": cart_summary(db, session_id),
         "product": d,
-        "products": [d],
+        "products": return_products,
+        "recommendation": rec_dict,
     }
 
 def remove_from_cart(db: Session, session_id: str, product_id: str, quantity: int = 0):

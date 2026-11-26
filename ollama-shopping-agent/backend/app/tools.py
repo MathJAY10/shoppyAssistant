@@ -10,10 +10,11 @@ TOOL_DEFINITIONS = [
         "name": "search_products",
         "description": "Search the product catalogue. Pass clean keywords in query (e.g. 'refrigerator'), brand in brand (e.g. 'Samsung'), budget in max_price (e.g. 2500), and in_stock=True if requested. Do not include price phrases like 'under 2500' in the query string.",
         "parameters": {"type": "object", "properties": {
-            "query": {"type": "string", "description": "Search terms such as 'refrigerator' or model name"},
+            "query": {"type": "string", "minLength": 1, "description": "Non-empty search terms such as 'refrigerator' or model name"},
             "max_price": {"type": "number", "description": "Optional maximum price filter (e.g. 2500)"},
             "brand": {"type": "string", "description": "Optional brand filter (e.g. 'Samsung')"},
-            "in_stock": {"type": "boolean", "description": "Only return products currently in stock"}
+            "in_stock": {"type": "boolean", "description": "Only return products currently in stock"},
+            "limit": {"type": "integer", "description": "Optional limit on number of items to return (default 20)"}
         }, "required": ["query"]}
     }},
     {"type": "function", "function": {
@@ -85,19 +86,30 @@ def execute_tool(name: str, args: dict, db: Session, session_id: str):
     try:
         # Tool 1: Catalog Search
         if name == "search_products":
+            query = str(args.get("query", ""))[:200].strip()
+            if not query:
+                return {"error": "Search query must not be empty"}
             in_stock_val = args.get("in_stock", False)
             if isinstance(in_stock_val, str):
                 in_stock_bool = in_stock_val.lower() in ("true", "1", "yes")
             else:
                 in_stock_bool = bool(in_stock_val)
             max_p = args.get("max_price")
-            max_price = float(max_p) if max_p not in (None, "") else None
+            try:
+                max_price = float(max_p) if max_p not in (None, "", 0, "0") and float(max_p) > 0 else None
+            except (ValueError, TypeError):
+                max_price = None
+            brand_val = str(args["brand"]).strip()[:80] if args.get("brand") else None
+            if not brand_val:
+                brand_val = None
+            limit_val = int(args.get("limit", 20)) if args.get("limit") is not None else 20
             return {"products": search_products(
                 db,
-                query=str(args.get("query", ""))[:200],
+                query=query,
                 max_price=max_price,
-                brand=str(args["brand"])[:80] if args.get("brand") else None,
+                brand=brand_val,
                 in_stock=in_stock_bool,
+                limit=limit_val,
             )}
             
         # Tool 2: Single Product Details
