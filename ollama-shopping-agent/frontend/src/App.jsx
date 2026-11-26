@@ -9,6 +9,9 @@ function getSessionId() {
   return id
 }
 const SESSION_ID = getSessionId()
+const FALLBACK_PRODUCT_IMAGE = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#24140d"/><stop offset="1" stop-color="#0e0b09"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="320" cy="170" r="104" fill="#f97316" fill-opacity=".08"/><path d="M0 285h640M0 310h640" stroke="#f97316" stroke-opacity=".15"/><text x="320" y="188" text-anchor="middle" fill="#f8a15d" font-family="Arial,sans-serif" font-size="25" letter-spacing="8">SHOPMATE</text></svg>'
+)}`
 
 const suggestions = [
   'i want to make entire work from home office setup under 100000',
@@ -56,20 +59,34 @@ function ProductCard({ product, onAdd, isRecommended = false }) {
           <span>✨ Frequently Bought Together</span>
         </div>
       )}
-      <div className="inline-card-top">
-        <div className="inline-product-icon">{icon}</div>
-        <div className="inline-product-meta">
-          <div className="brand-badge-row">
-            <span className="brand">{product.brand}</span>
-            <span className="dot">·</span>
-            <span className="cat">{product.category}</span>
-            <span className="pid">({product.id})</span>
-          </div>
-          <h4 className="title">{product.name}</h4>
-          <div className="rating-row">
-            <span className="stars">★ {product.rating}</span>
-            <span className="reviews">({product.review_count} ratings)</span>
-          </div>
+      <div className="product-image-wrap">
+        <img
+          className="product-image"
+          src={product.image_url || product.image || FALLBACK_PRODUCT_IMAGE}
+          alt={product.name}
+          onError={event => {
+            if (!event.currentTarget.dataset.fallback) {
+              event.currentTarget.dataset.fallback = 'true'
+              event.currentTarget.src = FALLBACK_PRODUCT_IMAGE
+            }
+          }}
+        />
+        <span className="image-category">{product.category}</span>
+        <button className="image-add-btn" disabled={!product.stock} onClick={() => onAdd(product)}>
+          + Cart
+        </button>
+        <span className="image-product-icon" aria-hidden="true">{icon}</span>
+      </div>
+      <div className="inline-product-meta">
+        <div className="brand-badge-row">
+          <span className="brand">{product.brand}</span>
+          <span className="dot">·</span>
+          <span className="pid">SKU {product.id}</span>
+        </div>
+        <h4 className="title">{product.name}</h4>
+        <div className="rating-row">
+          <span className="stars">★ {product.rating}</span>
+          <span className="reviews">({product.review_count} ratings)</span>
         </div>
       </div>
       <p className="desc">{product.description}</p>
@@ -82,8 +99,8 @@ function ProductCard({ product, onAdd, isRecommended = false }) {
       )}
       <div className="inline-card-bottom">
         <div className="price-block">
-          <span className="currency">{product.currency || 'AED'}</span>
-          <strong className="amount">{Number(product.price).toLocaleString()}</strong>
+          <span className="currency">{product.currency || 'AED'} price</span>
+          <strong className="amount">{product.currency === 'INR' ? '₹' : 'AED '}{Number(product.price).toLocaleString()}</strong>
         </div>
         <div className="stock-info">
           {product.stock > 0 ? (
@@ -92,15 +109,26 @@ function ProductCard({ product, onAdd, isRecommended = false }) {
             <span className="stock out">✕ Out of stock</span>
           )}
         </div>
-        <button
-          className="inline-add-btn"
-          disabled={!product.stock}
-          onClick={() => onAdd(product)}
-        >
-          🛒 Add to Cart
-        </button>
       </div>
     </article>
+  )
+}
+
+function ProductShelf({ products, onAdd, title = 'From the catalog' }) {
+  if (!products?.length) return null
+  return (
+    <section className="product-shelf">
+      <div className="shelf-heading">
+        <div>
+          <span className="eyebrow">CURATED FOR YOU</span>
+          <h2>{title}</h2>
+        </div>
+        <span className="shelf-count">{products.length} items</span>
+      </div>
+      <div className="inline-product-grid">
+        {products.map(product => <ProductCard key={product.id} product={product} onAdd={onAdd} />)}
+      </div>
+    </section>
   )
 }
 
@@ -262,12 +290,7 @@ function MessageProducts({ trace, products, onAdd }) {
 
       <div className="inline-product-grid">
         {allProducts.map(product => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            onAdd={onAdd}
-            isRecommended={recommendation?.id === product.id}
-          />
+          <ProductCard key={product.id} product={product} onAdd={onAdd} isRecommended={recommendation?.id === product.id} />
         ))}
       </div>
     </div>
@@ -284,13 +307,42 @@ export default function App() {
   const [cart, setCart] = useState({ items: [], item_count: 0, subtotal: 0 })
   const [cartOpen, setCartOpen] = useState(false)
   const [apiStatus, setApiStatus] = useState('checking')
+  const [cartError, setCartError] = useState('')
+  const [featuredProducts, setFeaturedProducts] = useState([])
+  const [loginOpen, setLoginOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [defaultBudget, setDefaultBudget] = useState(() => localStorage.getItem('shopmate_default_budget') || '')
+  const [budgetDraft, setBudgetDraft] = useState(defaultBudget)
+  const [loginNotice, setLoginNotice] = useState('')
   const bottomRef = useRef(null)
 
   async function refreshCart() {
+    let response
     try {
-      const r = await fetch('/api/cart', { headers: { 'X-Session-ID': SESSION_ID } })
-      if (r.ok) setCart(await r.json())
-    } catch {}
+      response = await fetch('/api/cart', { headers: { 'X-Session-ID': SESSION_ID } })
+    } catch (error) {
+      setCartError(`Could not load your cart: ${error.message || 'network error'}`)
+      return false
+    }
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`
+      try {
+        const body = await response.json()
+        detail = body.detail || detail
+      } catch {
+        detail = `HTTP ${response.status}`
+      }
+      setCartError(`Could not load your cart: ${detail}`)
+      return false
+    }
+    try {
+      setCart(await response.json())
+      setCartError('')
+      return true
+    } catch {
+      setCartError('Could not read the cart response. Please retry.')
+      return false
+    }
   }
 
   useEffect(() => {
@@ -298,6 +350,13 @@ export default function App() {
       .then(r => { if (!r.ok) throw new Error(); setApiStatus('online') })
       .catch(() => setApiStatus('offline'))
     refreshCart()
+    fetch('/api/products?in_stock=true')
+      .then(async response => {
+        if (!response.ok) throw new Error(`Catalog request failed with HTTP ${response.status}`)
+        const data = await response.json()
+        setFeaturedProducts(data.items || [])
+      })
+      .catch(error => console.error('Could not load featured products:', error))
   }, [])
 
   useEffect(() => {
@@ -476,124 +535,180 @@ export default function App() {
         headers: { 'Content-Type': 'application/json', 'X-Session-ID': SESSION_ID },
         body: JSON.stringify({ product_id: product.id, quantity: 1 })
       })
-      const data = await r.json()
-      if (!r.ok) throw new Error(data.detail || 'Could not add item')
-      await refreshCart()
+      let data
+      try {
+        data = await r.json()
+      } catch {
+        throw new Error('The server returned an unreadable cart response.')
+      }
+      if (!r.ok || data.success === false) {
+        throw new Error(data.detail || data.message || `Could not add item (HTTP ${r.status})`)
+      }
+      if (data.cart) {
+        setCart(data.cart)
+        setCartError('')
+      } else {
+        await refreshCart()
+      }
       const answer = `Added ${product.name} to your cart.${data.recommendation ? ` Would you also like to add ${data.recommendation.name}?` : ''}`
       setMessages(prev => [...prev, {
         role: 'assistant',
         text: answer,
         trace: [{ tool: 'add_to_cart', arguments: { product_id: product.id }, result: data }]
       }])
-    } catch (e) {
-      setMessages(prev => [...prev, { role: 'assistant', text: e.message }])
+    } catch (error) {
+      setCartError(`Could not add ${product.name}: ${error.message}`)
     }
   }
 
   async function removeProduct(id) {
-    await fetch(`/api/cart/items/${id}`, { method: 'DELETE', headers: { 'X-Session-ID': SESSION_ID } })
-    await refreshCart()
+    try {
+      const response = await fetch(`/api/cart/items/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-Session-ID': SESSION_ID }
+      })
+      let data
+      try {
+        data = await response.json()
+      } catch {
+        throw new Error('The server returned an unreadable cart response.')
+      }
+      if (!response.ok || data.success === false) {
+        throw new Error(data.detail || data.message || `Could not remove item (HTTP ${response.status})`)
+      }
+      if (data.cart) {
+        setCart(data.cart)
+        setCartError('')
+      } else {
+        await refreshCart()
+      }
+    } catch (error) {
+      setCartError(`Could not remove item: ${error.message}`)
+    }
   }
+
+  const hasStartedChat = messages.some(message => message.role === 'user')
 
   return (
     <div className="app-shell">
+      <div className="ambient-scene" aria-hidden="true">
+        <div className="ambient-beam" />
+        <div className="ambient-horizon" />
+        <div className="circuit-field" />
+        <div className="ai-node"><span>AI</span></div>
+      </div>
       <header className="topbar">
         <div className="brand-lockup">
           <div className="logo">✦</div>
           <div>
             <strong>ShopMate AI</strong>
-            <small>Ollama Autonomous Shopping Agent</small>
+            <small>Intelligent commerce, grounded in catalog</small>
           </div>
         </div>
         <div className="top-actions">
-          <span className={`api-pill ${apiStatus}`}><i /> API {apiStatus}</span>
+          <span className={`api-pill ${apiStatus}`}><i /> {apiStatus === 'online' ? 'System online' : `API ${apiStatus}`}</span>
           <button className="cart-button" onClick={() => setCartOpen(!cartOpen)}>
-            🛒 Cart <b>{cart.item_count}</b>
+            <span aria-hidden="true">▣</span> Cart <b>{cart.item_count}</b>
           </button>
+          <button className="login-button" onClick={() => { setLoginNotice(''); setLoginOpen(true) }}>Login <span>↗</span></button>
         </div>
       </header>
 
-      <main className="layout-single">
-        <section className="chat-panel">
-          <div className="chat-heading">
-            <div>
-              <p className="eyebrow">PERSONAL SHOPPING AGENT</p>
-              <h1>What can I help you find today?</h1>
-              <p>Search products, compare options side-by-side, get bundle recommendations, and add to cart directly.</p>
+      <div className="app-body">
+        <aside className="left-rail">
+          <div className="rail-mark" title="ShopMate AI">✦</div>
+          <div className="rail-spacer" />
+          <button className="rail-settings" onClick={() => { setBudgetDraft(defaultBudget); setSettingsOpen(true) }}>
+            <span aria-hidden="true">⚙</span><span>Settings</span>
+          </button>
+        </aside>
+
+        <main className="workspace">
+          {cartError && (
+            <div className="cart-error-banner" role="alert">
+              <span>{cartError}</span>
+              <button onClick={() => setCartError('')} aria-label="Dismiss cart error">×</button>
             </div>
-            <div className="bot-avatar">✦</div>
-          </div>
-
-          <div className="conversation">
-            {messages.map((m, i) => (
-              <div className={`message-row ${m.role}`} key={i}>
-                {m.role === 'assistant' && <div className="mini-avatar">✦</div>}
-                <div className="bubble-wrapper">
-                  <div className="bubble">
-                    {m.status && <div className="streaming-status"><i /> {m.status}</div>}
-                    {m.text && <div className="message-text">{m.text}</div>}
-
-                    {m.role === 'assistant' && !busy && /add (this|it|them|to) .*cart\?/i.test(m.text) && (
-                      <button className="quick-add-btn" onClick={() => sendMessage("yes add to cart")}>
-                        🛒 Yes, add to cart
-                      </button>
-                    )}
-
-                    {m.isStreaming && !m.text && !m.status && (
-                      <div className="typing"><span/><span/><span/></div>
-                    )}
-
-                    {m.trace?.length > 0 && (
-                      <details className="tool-details">
-                        <summary>Tool calls ({m.trace.length}) · {m.iterations || m.trace.length} step(s)</summary>
-                        {m.trace.map((t, j) => (
-                          <div className="tool-call" key={j}>
-                            <b>{t.tool}</b>
-                            <code>{JSON.stringify(t.arguments)}</code>
-                            <pre>{JSON.stringify(t.result, null, 2)}</pre>
-                          </div>
-                        ))}
-                      </details>
-                    )}
-
-                    {m.model && <div className="message-meta">Ollama · {m.model}</div>}
+          )}
+          <section className={`chat-panel ${hasStartedChat ? 'has-messages' : 'is-empty'}`}>
+            <div className="conversation">
+              {!hasStartedChat ? (
+                <section className="hero-empty">
+                  <div className="hero-copy">
+                    <span className="hero-pill"><i /> LOCAL AI · REAL CATALOG</span>
+                    <h1>Shopping<br /><span>at the Edge.</span></h1>
+                    <p>Intelligent commerce, grounded in real products.<br />Explore, compare, and find your next favorite.</p>
+                    <div className="hero-prompts">
+                      {['Find a chair', 'Compare Samsung vs Apple phones', 'Living room setup under AED 10,000'].map(prompt => (
+                        <button key={prompt} onClick={() => sendMessage(prompt)}>{prompt}<span>↗</span></button>
+                      ))}
+                    </div>
                   </div>
-
-                  {/* Inline Product Cards and Comparison Table directly in Chat */}
-                  {m.role === 'assistant' && (
-                    <MessageProducts trace={m.trace} products={m.products} onAdd={addProduct} />
-                  )}
+                  <ProductShelf products={featuredProducts} onAdd={addProduct} title="Explore the catalog" />
+                </section>
+              ) : (
+                <div className="conversation-thread">
+                  {messages.map((m, i) => (
+                    <div className={`message-row ${m.role}`} key={i}>
+                      {m.role === 'assistant' && <div className="mini-avatar">✦</div>}
+                      <div className="bubble-wrapper">
+                        <div className="bubble">
+                          {m.status && <div className="streaming-status"><i /> {m.status}</div>}
+                          {m.isStreaming && !m.text && (
+                            <div className="thinking-loader" aria-label="ShopMate is thinking">
+                              <span /><span /><span />
+                            </div>
+                          )}
+                          {m.text && <div className="message-text">{m.text}</div>}
+                          {m.role === 'assistant' && !busy && /add (this|it|them|to) .*cart\?/i.test(m.text) && (
+                            <button className="quick-add-btn" onClick={() => sendMessage("yes add to cart")}>+ Yes, add to cart</button>
+                          )}
+                          {m.trace?.length > 0 && (
+                            <details className="tool-details">
+                              <summary>Tool calls ({m.trace.length}) · {m.iterations || m.trace.length} step(s)</summary>
+                              {m.trace.map((t, j) => (
+                                <div className="tool-call" key={j}>
+                                  <b>{t.tool}</b><code>{JSON.stringify(t.arguments)}</code>
+                                  <pre>{JSON.stringify(t.result, null, 2)}</pre>
+                                </div>
+                              ))}
+                            </details>
+                          )}
+                          {m.model && <div className="message-meta">Ollama · {m.model}</div>}
+                        </div>
+                        {m.role === 'assistant' && <MessageProducts trace={m.trace} products={m.products} onAdd={addProduct} />}
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={bottomRef} />
                 </div>
-              </div>
-            ))}
-            <div ref={bottomRef} />
-          </div>
+              )}
 
-          <div className="composer-area">
-            <div className="suggestions">
-              {suggestions.map(s => (
-                <button key={s} onClick={() => sendMessage(s)}>{s}</button>
-              ))}
             </div>
-            <form className="composer" onSubmit={e => { e.preventDefault(); sendMessage() }}>
-              <input
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                placeholder="Ask to search, compare, recommend bundles, check stock or manage cart..."
-              />
-              <button type="submit" disabled={!input.trim() || busy}>➤</button>
-            </form>
-            <p className="disclaimer">Local LLM (Llama 3.2 3B) · Real-time SSE Streaming · Inline Comparison Tables & Product Cards</p>
-          </div>
-        </section>
-      </main>
+
+            <div className="composer-dock">
+              {hasStartedChat && (
+                <div className="suggestions">
+                  {suggestions.slice(0, 3).map(s => <button key={s} onClick={() => sendMessage(s)}>{s}</button>)}
+                </div>
+              )}
+              <form className="composer" onSubmit={e => { e.preventDefault(); sendMessage() }}>
+                <span className="composer-spark">✦</span>
+                <input value={input} onChange={e => setInput(e.target.value)} placeholder="Ask ShopMate anything..." aria-label="Message ShopMate" />
+                <button className="send-button" type="submit" disabled={!input.trim() || busy} aria-label="Send message">↑</button>
+              </form>
+              <p className="disclaimer">Local inference · Real-time catalog search · Your session stays in this browser</p>
+            </div>
+          </section>
+        </main>
+      </div>
 
       {cartOpen && (
         <div className="drawer-backdrop" onClick={() => setCartOpen(false)}>
           <aside className="cart-drawer" onClick={e => e.stopPropagation()}>
             <div className="drawer-head">
               <div>
-                <p className="eyebrow">YOUR SELECTION</p>
+                <p className="eyebrow">YOUR SELECTION · {cart.item_count} ITEMS</p>
                 <h2>Shopping cart</h2>
               </div>
               <button className="close" onClick={() => setCartOpen(false)}>×</button>
