@@ -5,6 +5,8 @@ from app.database import Base
 from app.models import Product
 from app.seed import seed_products
 from app.tools import TOOL_DEFINITIONS, execute_tool
+from app.catalog import combine_hybrid_results
+from app.agent import grounded_single_search_answer
 
 @pytest.fixture
 def db_session():
@@ -22,6 +24,28 @@ def test_tool_registry_has_expected_functions():
         "search_products", "get_product_details", "compare_products",
         "check_availability", "add_to_cart", "remove_from_cart", "get_cart"
     } <= names
+
+def test_hybrid_search_combines_and_deduplicates_ranked_results():
+    lexical = [
+        {"id": "P1", "rating": 4.0},
+        {"id": "P2", "rating": 4.9},
+    ]
+    semantic = [
+        {"id": "P2", "rating": 4.9},
+        {"id": "P3", "rating": 4.8},
+    ]
+
+    results = combine_hybrid_results(lexical, semantic, limit=3)
+
+    assert [product["id"] for product in results] == ["P2", "P1", "P3"]
+
+def test_hybrid_search_respects_result_limit():
+    lexical = [{"id": f"P{i}", "rating": 4.0} for i in range(3)]
+    semantic = [{"id": f"P{i + 2}", "rating": 4.0} for i in range(3)]
+
+    results = combine_hybrid_results(lexical, semantic, limit=2)
+
+    assert len(results) == 2
 
 def test_search_products_tool(db_session):
     result = execute_tool("search_products", {"query": "Samsung", "in_stock": "true", "max_price": 2500}, db_session, "test_session")
@@ -54,6 +78,37 @@ def test_search_phone_matches_smartphones(db_session):
     assert len(result["products"]) > 0
     brands = {p["brand"] for p in result["products"]}
     assert "Samsung" in brands
+
+def test_search_chair_returns_only_relevant_top_results(db_session):
+    result = execute_tool("search_products", {"query": "chair", "limit": 50}, db_session, "chair_search")
+    products = result["products"]
+
+    assert 0 < len(products) <= 5
+    assert all("chair" in product["name"].lower() for product in products)
+
+def test_single_search_answer_uses_only_tool_returned_products():
+    trace = [{
+        "tool": "search_products",
+        "result": {"products": [
+            {"id": "P8002", "name": "Ergonomic Chair", "price": 899, "rating": 4.7, "stock": 15},
+        ]},
+    }]
+
+    answer = grounded_single_search_answer("Show me a chair", trace)
+
+    assert "**Ergonomic Chair** (P8002)" in answer
+    assert "top 1 matching products" in answer
+    assert "Herman Miller" not in answer
+
+def test_single_search_answer_leaves_bundles_to_the_llm():
+    trace = [{"tool": "search_products", "result": {"products": []}}]
+
+    assert grounded_single_search_answer("Set up my living room", trace) is None
+
+def test_search_results_default_to_at_most_five(db_session):
+    result = execute_tool("search_products", {"query": "living room"}, db_session, "top_results")
+
+    assert len(result["products"]) <= 5
 
 def test_search_living_room_setup_components(db_session):
     expected_products = {

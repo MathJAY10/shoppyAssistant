@@ -1,7 +1,17 @@
 import json
+import logging
 from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 from .models import Product, CartItem
+from .vector_search import (
+    OLLAMA_EMBEDDING_MIN_SIMILARITY,
+    EmbeddingUnavailableError,
+    semantic_product_ids,
+    set_vector_search_status,
+    vector_search_supported,
+)
+
+logger = logging.getLogger(__name__)
 
 STOPWORDS = {
     "and", "or", "between", "with", "vs", "versus", "the", "a", "an", "to", "in", "for", "of",
@@ -138,7 +148,7 @@ def product_dict(p: Product):
         "description": p.description,
     }
 
-def search_products(db: Session, query: str = "", max_price: float | None = None, brand: str | None = None, in_stock: bool = False, limit: int = 20):
+def search_products(db: Session, query: str = "", max_price: float | None = None, brand: str | None = None, in_stock: bool = False, limit: int = 5):
     """
     TOOL: search_products
     
@@ -190,9 +200,63 @@ def search_products(db: Session, query: str = "", max_price: float | None = None
             Product.features_json.ilike(f"%{term}%"),
         ))
 
-    # Step 3: Execute query sorted by user rating, bounded by limit
-    results = db.scalars(stmt.order_by(Product.rating.desc()).limit(max(1, min(limit, 50)))).all()
-    return [product_dict(p) for p in results]
+    # Step 3: Keep lexical matches and blend in semantically similar products.
+    bounded_limit = max(1, min(limit, 5))
+    lexical_results = [
+        product_dict(product)
+        for product in db.scalars(stmt.order_by(Product.rating.desc()).limit(50)).all()
+    ]
+    if len(remaining_terms) == 1:
+        intent_term = remaining_terms[0].lower()
+        lexical_results = [
+            product for product in lexical_results
+            if intent_term in product["name"].lower()
+            or intent_term in product["category"].lower()
+        ]
+    if (
+        not query.strip()
+        or not (remaining_terms or detected_brand or detected_category)
+        or not vector_search_supported(db.get_bind())
+    ):
+        return lexical_results[:bounded_limit]
+
+    try:
+        semantic_ids = semantic_product_ids(
+            db,
+            query,
+            brand=detected_brand,
+            category=detected_category,
+            max_price=max_price,
+            in_stock=in_stock,
+            limit=50,
+            min_similarity=max(OLLAMA_EMBEDDING_MIN_SIMILARITY, 0.62 if lexical_results else 0),
+        )
+    except EmbeddingUnavailableError as exc:
+        logger.warning("Hybrid search is using lexical results only: %s", exc)
+        set_vector_search_status("degraded", str(exc))
+        return lexical_results[:bounded_limit]
+
+    semantic_results = []
+    for product_id in semantic_ids:
+        product = db.get(Product, product_id)
+        if product:
+            semantic_results.append(product_dict(product))
+    return combine_hybrid_results(lexical_results, semantic_results, bounded_limit)
+
+
+def combine_hybrid_results(lexical_results: list[dict], semantic_results: list[dict], limit: int) -> list[dict]:
+    scores = {}
+    products = {}
+    for ranked_results in (lexical_results, semantic_results):
+        for rank, product in enumerate(ranked_results, start=1):
+            product_id = product["id"]
+            products[product_id] = product
+            scores[product_id] = scores.get(product_id, 0.0) + 1 / (60 + rank)
+    return sorted(
+        products.values(),
+        key=lambda product: (scores[product["id"]], product["rating"]),
+        reverse=True,
+    )[:limit]
 
 def get_product_details(db: Session, product_id: str):
     """

@@ -1,4 +1,5 @@
 import json
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.responses import StreamingResponse
@@ -11,12 +12,30 @@ from .seed import seed_products
 from .catalog import search_products, get_product_details, cart_summary, add_to_cart, remove_from_cart
 from .agent import run_agent, run_agent_stream
 from .guardrails import check_input_guardrail
+from .vector_search import (
+    EmbeddingUnavailableError,
+    get_vector_search_status,
+    initialize_vector_store,
+    set_vector_search_status,
+    sync_product_embeddings,
+    vector_search_supported,
+)
+
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    if vector_search_supported(engine):
+        initialize_vector_store(engine)
     with Session(engine) as db:
         seed_products(db)
+        if vector_search_supported(engine):
+            try:
+                sync_product_embeddings(db)
+            except EmbeddingUnavailableError as exc:
+                logger.error("Hybrid search embeddings are unavailable: %s", exc)
+                set_vector_search_status("degraded", str(exc))
     yield
 
 app = FastAPI(title="Ollama Shopping Agent API", version="2.0.0", lifespan=lifespan)
@@ -33,7 +52,11 @@ def valid_session(session_id: str):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "ollama-shopping-agent"}
+    return {
+        "status": "ok",
+        "service": "ollama-shopping-agent",
+        "hybrid_search": get_vector_search_status(),
+    }
 
 @app.get("/api/products")
 def products(q: str = "", max_price: float | None = None, in_stock: bool = False, db: Session = Depends(get_db)):

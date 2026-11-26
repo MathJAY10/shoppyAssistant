@@ -14,7 +14,7 @@ TOOL_DEFINITIONS = [
             "max_price": {"type": "number", "description": "Optional maximum price filter (e.g. 2500)"},
             "brand": {"type": "string", "description": "Optional brand filter (e.g. 'Samsung')"},
             "in_stock": {"type": "boolean", "description": "Only return products currently in stock"},
-            "limit": {"type": "integer", "description": "Optional limit on number of items to return (default 20)"}
+            "limit": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Optional number of top results to return (default 5, maximum 5)"}
         }, "required": ["query"]}
     }},
     {"type": "function", "function": {
@@ -102,7 +102,7 @@ def execute_tool(name: str, args: dict, db: Session, session_id: str):
             brand_val = str(args["brand"]).strip()[:80] if args.get("brand") else None
             if not brand_val:
                 brand_val = None
-            limit_val = int(args.get("limit", 20)) if args.get("limit") is not None else 20
+            limit_val = int(args.get("limit", 5)) if args.get("limit") is not None else 5
             return {"products": search_products(
                 db,
                 query=query,

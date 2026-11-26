@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-shopping}
       POSTGRES_USER: ${POSTGRES_USER:-shopping}
@@ -13,7 +13,7 @@ services:
       timeout: 5s
       retries: 15
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-5439}:5432"
     restart: unless-stopped
 
   backend:
@@ -21,11 +21,15 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://shopping:change-this-local-password@db:5432/shopping}
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-shopping}:${POSTGRES_PASSWORD:-change-this-local-password}@db:5432/${POSTGRES_DB:-shopping}}
       OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:18080}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       MAX_TOOL_ITERATIONS: ${MAX_TOOL_ITERATIONS:-6}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      OLLAMA_EMBEDDING_DIMENSIONS: ${OLLAMA_EMBEDDING_DIMENSIONS:-768}
+      OLLAMA_EMBEDDING_TIMEOUT_SECONDS: ${OLLAMA_EMBEDDING_TIMEOUT_SECONDS:-60}
+      OLLAMA_EMBEDDING_MIN_SIMILARITY: ${OLLAMA_EMBEDDING_MIN_SIMILARITY:-0.55}
     depends_on:
       db:
         condition: service_healthy

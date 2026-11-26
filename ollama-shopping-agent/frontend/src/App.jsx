@@ -244,7 +244,7 @@ function MessageProducts({ trace, products, onAdd }) {
       }
     }
 
-    return { comparisonProducts: compProds, allProducts: prods, recommendation: rec }
+    return { comparisonProducts: compProds, allProducts: prods.slice(0, 5), recommendation: rec }
   }, [trace, products])
 
   if (!allProducts.length && !comparisonProducts.length) return null

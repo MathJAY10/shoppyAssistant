@@ -9,7 +9,10 @@ from .tools import TOOL_DEFINITIONS, execute_tool
 SYSTEM_PROMPT = """You are ShopMate AI. For any broad, multi-item, or goal-oriented request, first decompose the user's goal into individual product types/components, then call `search_products` separately for each component to check actual inventory. Only recommend products returned by your tools, never invent items, and keep the total selection within the user's budget.
 
 CRITICAL RULES:
-1. MULTI-ITEM & GOAL-ORIENTED DECOMPOSITION:
+1. SEARCH SCOPE:
+   - For a request about one product type (for example, "show me a chair"), search only that product type once and show up to five best matching products.
+   - Do not add unrelated product categories or make extra searches for a single-category request.
+2. MULTI-ITEM & GOAL-ORIENTED DECOMPOSITION:
    - When the user asks for multiple items, a setup, an outfit, or a room bundle, break down the request into separate components and invoke `search_products` for each component.
    - Decide which components belong in the requested setup based on the user's wording; do not use a fixed room/component checklist.
    - Search each chosen component separately using a non-empty, specific product-type query. Never repeat an empty or broad query as a substitute for component searches.
@@ -18,20 +21,20 @@ CRITICAL RULES:
    - Only recommend products returned by your tools. Never invent or hallucinate items or brands.
    - Present the recommended products clearly with their exact names, prices in AED, Product IDs in parentheses, and key specifications.
 
-2. DIRECT "ADD TO CART" ACTIONS & CROSS-SELLING:
+3. DIRECT "ADD TO CART" ACTIONS & CROSS-SELLING:
    - When the user asks to add an item to the cart (e.g. "add bread", "add whirlpool", "buy this", "add to cart", "yes add to cart"):
      You MUST IMMEDIATELY call `add_to_cart`.
    - After the tool call, only suggest the fixed complementary product returned by the tool. Never search for, invent, or suggest other complementary products.
 
-3. COMPARISON REQUESTS:
+4. COMPARISON REQUESTS:
    - When the user asks to compare products, call `compare_products`.
    - In your final response, provide a clean markdown comparison table comparing Product, Brand, Price (AED), Rating, Stock, and Key Features.
 
-4. INVOKE TOOLS VIA FUNCTION CALLS ONLY:
+5. INVOKE TOOLS VIA FUNCTION CALLS ONLY:
    - When calling a tool, use the structured tool call interface.
    - Never write function calls, JSON objects, or schemas in your conversational text message.
 
-5. PRODUCT IDS & CURRENCY:
+6. PRODUCT IDS & CURRENCY:
    - Always include the Product ID (e.g. P1001, P9001) in parentheses next to the product name.
    - Always use currency AED and actual prices returned by tools.
 """
@@ -142,6 +145,28 @@ def build_cart_add_response(result: dict, trace: list, iterations: int) -> dict:
         "iterations": iterations,
     }
 
+def grounded_single_search_answer(message: str, trace: list) -> str | None:
+    if any(term in message.lower() for term in (
+        "setup", "room", "outfit", "bundle", "compare", "versus", " vs ", "multiple", "several",
+    )):
+        return None
+
+    searches = [item for item in trace if item.get("tool") == "search_products"]
+    if len(searches) != 1:
+        return None
+
+    products = searches[0].get("result", {}).get("products", [])[:5]
+    if not products:
+        return "I couldn't find any matching products in the catalog."
+
+    lines = [f"Here are the top {len(products)} matching products:"]
+    for product in products:
+        lines.append(
+            f"- **{product['name']}** ({product['id']}) - AED {product['price']:,.2f}; "
+            f"rating {product['rating']}/5; {product['stock']} in stock."
+        )
+    return "\n".join(lines)
+
 async def run_agent(message: str, session_id: str, db: Session, history: list | None = None):
     """
     Non-streaming multi-step agent execution loop.
@@ -202,8 +227,9 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
                         assistant_message["content"] = ""
                 
                 if not tool_calls:
+                    grounded_answer = grounded_single_search_answer(message, trace)
                     return {
-                        "answer": assistant_message.get("content", "").strip() or "I couldn't generate a response.",
+                        "answer": grounded_answer or assistant_message.get("content", "").strip() or "I couldn't generate a response.",
                         "tool_trace": trace,
                         "products": list(collected_products.values()),
                         "model": OLLAMA_MODEL,
@@ -349,6 +375,11 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
                 messages.append(asst_message)
 
                 if not tool_calls:
+                    grounded_answer = grounded_single_search_answer(message, trace)
+                    if grounded_answer:
+                        yield f"data: {json.dumps({'type': 'reset_content'})}\n\n"
+                        yield f"data: {json.dumps({'type': 'token', 'content': grounded_answer})}\n\n"
+                        assistant_content = grounded_answer
                     yield f"data: {json.dumps({'type': 'done', 'answer': assistant_content.strip(), 'tool_trace': trace, 'products': list(collected_products.values()), 'model': OLLAMA_MODEL, 'iterations': iteration + 1})}\n\n"
                     return
 

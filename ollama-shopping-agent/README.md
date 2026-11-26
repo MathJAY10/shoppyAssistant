@@ -149,13 +149,14 @@ docker compose up --build
 Docker Compose serves the frontend at http://localhost:5174 by default, keeping it separate from a local Vite server on port `5173`. Set `FRONTEND_PORT` to use another available host port.
 The Docker backend API is available at http://localhost:8002 by default, keeping it separate from a local backend on port `8000`. Set `BACKEND_PORT` to use another available host port; the frontend container continues to reach the backend over Docker's internal network.
 The Docker backend connects to Ollama at `http://host.docker.internal:18080` by default. Set `OLLAMA_DOCKER_BASE_URL` if Ollama is exposed on a different host port; `OLLAMA_BASE_URL` is for running the backend directly on the host.
+PostgreSQL uses the pgvector-enabled `pgvector/pg16` image. Compose uses PostgreSQL by default even if `DATABASE_URL` is set to SQLite for local development; set `DOCKER_DATABASE_URL` only to override the Compose backend's connection. Before starting the stack, install the configured local Ollama embedding model with `ollama pull nomic-embed-text` (or pull the model set in `.env`). On backend startup, product descriptions and features are embedded and indexed; changes are re-indexed automatically. Hybrid search combines semantic similarity with the existing lexical search and continues with lexical results if the embedding model is unavailable. The API health response reports the hybrid-search status.
 
 To stop containers:
 ```bash
 docker compose down
 ```
 
-If host port `5432` is already in use, set `POSTGRES_PORT` to an available port before starting Compose (for example, `$env:POSTGRES_PORT=5439` in PowerShell or `POSTGRES_PORT=5439` in Bash).
+PostgreSQL is exposed on host port `5439` by default to avoid conflicts with a local PostgreSQL service on `5432`. Set `POSTGRES_PORT` in `.env` if you need a different host port.
 
 ---
 
@@ -170,6 +171,10 @@ Create or edit `.env` in this directory (see `.env.example`):
 | `OLLAMA_MODEL` | `llama3.2:latest` | Target Ollama model name (e.g. `llama3.2`, `qwen2.5:3b`) |
 | `OLLAMA_TIMEOUT_SECONDS` | `120` | Request timeout for LLM inference |
 | `MAX_TOOL_ITERATIONS` | `6` | Maximum tool-calling loop steps per message |
+| `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` | Ollama model used to embed product and search text |
+| `OLLAMA_EMBEDDING_DIMENSIONS` | `768` | Embedding vector dimensions returned by the configured model |
+| `OLLAMA_EMBEDDING_TIMEOUT_SECONDS` | `60` | Request timeout for embedding generation |
+| `OLLAMA_EMBEDDING_MIN_SIMILARITY` | `0.55` | Minimum cosine similarity for adding a semantic product match |
 
 ---
 
