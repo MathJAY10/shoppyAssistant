@@ -220,9 +220,16 @@ function ComparisonTable({ products, onAdd }) {
   )
 }
 
-function MessageProducts({ trace, products, onAdd }) {
+function MessageProducts({ trace, products, onAdd, verifiedProductsOnly = false }) {
   const { comparisonProducts, allProducts, recommendation } = useMemo(() => {
     if (!trace?.length && !products?.length) return { comparisonProducts: [], allProducts: [], recommendation: null }
+    if (verifiedProductsOnly) {
+      return {
+        comparisonProducts: [],
+        allProducts: Array.isArray(products) ? products : [],
+        recommendation: null
+      }
+    }
     const addCalls = (trace || []).filter(t => t.tool === 'add_to_cart')
     if (addCalls.length) {
       const recs = addCalls
@@ -273,7 +280,7 @@ function MessageProducts({ trace, products, onAdd }) {
     }
 
     return { comparisonProducts: compProds, allProducts: prods.slice(0, 5), recommendation: rec }
-  }, [trace, products])
+  }, [trace, products, verifiedProductsOnly])
 
   if (!allProducts.length && !comparisonProducts.length) return null
 
@@ -494,6 +501,7 @@ export default function App() {
                   text: event.answer || accumulatedText,
                   trace: event.tool_trace || accumulatedTrace,
                   products: event.products || [],
+                  bundle_verified: event.bundle_verified || false,
                   model: event.model,
                   iterations: event.iterations,
                   status: '',
@@ -676,7 +684,7 @@ export default function App() {
                           )}
                           {m.model && <div className="message-meta">Ollama · {m.model}</div>}
                         </div>
-                        {m.role === 'assistant' && <MessageProducts trace={m.trace} products={m.products} onAdd={addProduct} />}
+                        {m.role === 'assistant' && <MessageProducts trace={m.trace} products={m.products} onAdd={addProduct} verifiedProductsOnly={m.bundle_verified} />}
                       </div>
                     </div>
                   ))}

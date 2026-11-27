@@ -1,3 +1,5 @@
+import asyncio
+import json
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -5,8 +7,15 @@ from app.database import Base
 from app.models import Product
 from app.seed import seed_products
 from app.tools import TOOL_DEFINITIONS, execute_tool
-from app.catalog import combine_hybrid_results
-from app.agent import grounded_single_search_answer
+from app.catalog import combine_hybrid_results, product_dict
+from app.agent import (
+    build_verified_bundle_response,
+    extract_bundle_budget,
+    grounded_single_search_answer,
+    is_bundle_request,
+    normalize_bundle_components,
+    run_bundle_workflow,
+)
 
 @pytest.fixture
 def db_session():
@@ -46,6 +55,136 @@ def test_hybrid_search_respects_result_limit():
     results = combine_hybrid_results(lexical, semantic, limit=2)
 
     assert len(results) == 2
+
+def test_bundle_request_detection_and_budget_parsing():
+    assert is_bundle_request("I need an entire work from home office setup under AED 10,000")
+    assert extract_bundle_budget("I need an entire work from home office setup under AED 10,000") == 10000
+    assert extract_bundle_budget("Build a setup under 100,000") == 100000
+    assert extract_bundle_budget("Show me a chair") is None
+
+def test_bundle_components_are_normalized_and_deduplicated():
+    components = normalize_bundle_components({
+        "components": [
+            {"name": "Chair", "query": "office chair"},
+            {"name": "Duplicate", "query": "office chair"},
+            {"name": "Desk", "query": "writing desk"},
+            {"name": "", "query": "invalid"},
+        ]
+    })
+
+    assert components == [
+        {"name": "Chair", "query": "office chair"},
+        {"name": "Desk", "query": "writing desk"},
+    ]
+
+def test_bundle_response_uses_only_searched_products_and_catalog_facts(db_session):
+    chair = product_dict(db_session.get(Product, "P8002"))
+    components = [{"name": "Chair", "query": "office chair"}]
+    response = build_verified_bundle_response(
+        components,
+        [[chair]],
+        {"selections": [{"component_index": 0, "product_id": "P8002"}]},
+        budget=1000,
+        trace=[],
+    )
+
+    assert [product["id"] for product in response["products"]] == ["P8002"]
+    assert chair["name"] in response["answer"]
+    assert f"AED {chair['price']:,.2f}" in response["answer"]
+    assert "Total: AED" in response["answer"]
+
+def test_bundle_response_rejects_unsearched_products_and_over_budget_selections(db_session):
+    chair = product_dict(db_session.get(Product, "P8002"))
+    components = [{"name": "Chair", "query": "office chair"}]
+
+    fabricated = build_verified_bundle_response(
+        components,
+        [[chair]],
+        {"selections": [{"component_index": 0, "product_id": "P9999"}]},
+        budget=1000,
+        trace=[],
+    )
+    assert fabricated["products"] == []
+    assert "couldn't verify" in fabricated["answer"]
+
+    over_budget = build_verified_bundle_response(
+        components,
+        [[chair]],
+        {"selections": [{"component_index": 0, "product_id": "P8002"}]},
+        budget=chair["price"] - 1,
+        trace=[],
+    )
+    assert over_budget["products"] == []
+    assert "within the AED" in over_budget["answer"]
+
+def test_bundle_response_enforces_combined_budget_and_reports_empty_searches(db_session):
+    bread = product_dict(db_session.get(Product, "P7001"))
+    butter = product_dict(db_session.get(Product, "P7002"))
+    components = [
+        {"name": "Bread", "query": "bread"},
+        {"name": "Butter", "query": "butter"},
+        {"name": "Coffee", "query": "coffee"},
+    ]
+    response = build_verified_bundle_response(
+        components,
+        [[bread], [butter], []],
+        {
+            "selections": [
+                {"component_index": 0, "product_id": "P7001"},
+                {"component_index": 1, "product_id": "P7002"},
+            ]
+        },
+        budget=20,
+        trace=[],
+    )
+
+    assert response["products"] == []
+    assert "No verified selection was returned within the AED 20.00 budget." in response["answer"]
+    assert "No in-stock catalog matches were found for: Coffee." in response["answer"]
+
+def test_bundle_workflow_plans_searches_and_selects_only_catalog_items(db_session, monkeypatch):
+    class FakeResponse:
+        def __init__(self, content):
+            self.content = content
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"message": {"content": json.dumps(self.content)}}
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.calls = 0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return FakeResponse({
+                    "components": [{"name": "Chair", "query": "ErgoMax office chair"}]
+                })
+            return FakeResponse({
+                "selections": [{"component_index": 0, "product_id": "P8002"}]
+            })
+
+    monkeypatch.setattr("app.agent.httpx.AsyncClient", FakeClient)
+    result = asyncio.run(
+        run_bundle_workflow(
+            "I need an entire work from home office setup under AED 10,000",
+            db_session,
+        )
+    )
+
+    assert [product["id"] for product in result["products"]] == ["P8002"]
+    assert result["tool_trace"][0]["tool"] == "search_products"
+    assert result["tool_trace"][0]["result"]["products"]
+    assert "AED 899.00" in result["answer"]
 
 def test_search_products_tool(db_session):
     result = execute_tool("search_products", {"query": "Samsung", "in_stock": "true", "max_price": 2500}, db_session, "test_session")

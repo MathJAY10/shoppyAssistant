@@ -167,6 +167,282 @@ def grounded_single_search_answer(message: str, trace: list) -> str | None:
         )
     return "\n".join(lines)
 
+_BUNDLE_REQUEST_RE = re.compile(
+    r"\b(?:setup|bundle|outfit|entire|complete|whole|living\s+room|bedroom|"
+    r"work[\s-]*from[\s-]*home)\b",
+    re.IGNORECASE,
+)
+MAX_BUNDLE_COMPONENTS = 6
+_BUDGET_RE = re.compile(
+    r"\b(?:under|below|within|less\s+than|up\s+to|max(?:imum)?(?:\s+budget)?|"
+    r"budget(?:\s+of)?)\s*(?:aed|dhs)?\s*([\d,]+(?:\.\d+)?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_bundle_request(message: str) -> bool:
+    return bool(_BUNDLE_REQUEST_RE.search(message))
+
+
+def extract_bundle_budget(message: str) -> float | None:
+    match = _BUDGET_RE.search(message)
+    if not match:
+        return None
+    try:
+        budget = float(match.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    return budget if budget > 0 else None
+
+
+def normalize_bundle_components(payload: dict, max_components: int = MAX_BUNDLE_COMPONENTS) -> list[dict]:
+    raw_components = payload.get("components") if isinstance(payload, dict) else None
+    if not isinstance(raw_components, list):
+        return []
+
+    components = []
+    seen_queries = set()
+    for item in raw_components:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name", "")).strip()[:60]
+        query = str(item.get("query", "")).strip()[:120]
+        if not name or not query or query.lower() in seen_queries:
+            continue
+        seen_queries.add(query.lower())
+        components.append({"name": name, "query": query})
+        if len(components) >= max_components:
+            break
+    return components
+
+
+async def request_json_response(client: httpx.AsyncClient, messages: list[dict]) -> dict:
+    response = await client.post(
+        f"{OLLAMA_BASE_URL}/api/chat",
+        json={
+            "model": OLLAMA_MODEL,
+            "messages": messages,
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": 0, "num_predict": 512},
+        },
+    )
+    response.raise_for_status()
+    content = response.json().get("message", {}).get("content", "")
+    try:
+        payload = json.loads(content)
+    except (TypeError, json.JSONDecodeError):
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+async def plan_bundle_components(client: httpx.AsyncClient, message: str) -> list[dict]:
+    payload = await request_json_response(client, [
+        {
+            "role": "system",
+            "content": (
+                "Identify the distinct types of products needed to fulfill the user's requested setup, "
+                "bundle, outfit, or other multi-item goal. Decide the components from the user's wording; "
+                "do not use a fixed checklist. Return JSON only in this shape: "
+                '{"components":[{"name":"short component label","query":"specific catalog search query"}]}. '
+                f"Return at most {MAX_BUNDLE_COMPONENTS} essential components. Do not invent product names, IDs, prices, brands, "
+                "availability, or catalog facts. Do not include an overall setup query."
+            ),
+        },
+        {"role": "user", "content": message},
+    ])
+    return normalize_bundle_components(payload)
+
+
+def search_bundle_components(components: list[dict], db: Session, budget: float | None) -> tuple[list[dict], list[list[dict]]]:
+    trace = []
+    candidates_by_component = []
+    for component in components:
+        arguments = {
+            "query": component["query"],
+            "in_stock": True,
+            "limit": 5,
+        }
+        if budget is not None:
+            arguments["max_price"] = budget
+        result = execute_tool("search_products", arguments, db, "bundle_recommendation")
+        trace.append({
+            "tool": "search_products",
+            "arguments": {**arguments, "component": component["name"]},
+            "result": result,
+        })
+        products = result.get("products", []) if isinstance(result, dict) else []
+        candidates_by_component.append([
+            product for product in products
+            if isinstance(product, dict) and product.get("id") and product.get("stock", 0) > 0
+        ])
+    return trace, candidates_by_component
+
+
+async def select_bundle_products(
+    client: httpx.AsyncClient,
+    message: str,
+    components: list[dict],
+    candidates_by_component: list[list[dict]],
+    budget: float | None,
+) -> dict:
+    candidates = []
+    for index, (component, products) in enumerate(zip(components, candidates_by_component)):
+        candidates.append({
+            "component_index": index,
+            "component": component["name"],
+            "products": [
+                {
+                    "id": product["id"],
+                    "name": product["name"],
+                    "category": product["category"],
+                    "price": product["price"],
+                    "description": product["description"],
+                    "features": product.get("features", [])[:3],
+                    "stock": product["stock"],
+                    "rating": product["rating"],
+                }
+                for product in products
+            ],
+        })
+    budget_text = f"The total budget is AED {budget:.2f}." if budget is not None else "No total budget was specified."
+    return await request_json_response(client, [
+        {
+            "role": "system",
+            "content": (
+                "Select at most one suitable product for each component, using only the supplied catalog "
+                "candidates. Do not invent IDs or facts. If no suitable candidate exists for a component, "
+                "omit it. If a budget is specified, the sum must not exceed it. Return JSON only in this "
+                'shape: {"selections":[{"component_index":0,"product_id":"P1234"}]}. '
+                "Return an empty selections array if no valid in-budget set can be selected."
+            ),
+        },
+        {
+            "role": "user",
+            "content": json.dumps({
+                "request": message,
+                "budget": budget_text,
+                "components_and_catalog_candidates": candidates,
+            }, ensure_ascii=False),
+        },
+    ])
+
+
+def build_verified_bundle_response(
+    components: list[dict],
+    candidates_by_component: list[list[dict]],
+    selection_payload: dict,
+    budget: float | None,
+    trace: list[dict],
+) -> dict:
+    raw_selections = selection_payload.get("selections", []) if isinstance(selection_payload, dict) else []
+    selected = []
+    selected_components = set()
+    selected_ids = set()
+
+    if isinstance(raw_selections, list):
+        for choice in raw_selections:
+            if not isinstance(choice, dict):
+                continue
+            index = choice.get("component_index")
+            product_id = choice.get("product_id")
+            if isinstance(index, bool) or not isinstance(index, int) or not 0 <= index < len(components):
+                continue
+            if index in selected_components or not isinstance(product_id, str):
+                continue
+            product = next(
+                (
+                    candidate for candidate in candidates_by_component[index]
+                    if candidate["id"] == product_id and candidate.get("stock", 0) > 0
+                ),
+                None,
+            )
+            if not product or product_id in selected_ids:
+                continue
+            price = float(product["price"])
+            if budget is not None and price > budget:
+                continue
+            selected_components.add(index)
+            selected_ids.add(product_id)
+            selected.append((index, product))
+
+    total = sum(float(product["price"]) for _, product in selected)
+    if budget is not None and total > budget:
+        selected = []
+        total = 0.0
+        selected_components.clear()
+
+    lines = []
+    if selected:
+        lines.append("Here are catalog-verified options for your request:")
+        for _, product in selected:
+            lines.append(
+                f"- **{product['name']}** ({product['id']}) — AED {float(product['price']):,.2f}; "
+                f"rating {product['rating']}/5; {product['stock']} in stock."
+            )
+            features = product.get("features") or []
+            if features:
+                lines.append(f"  - {', '.join(features[:2])}")
+        lines.append(f"\n**Total: AED {total:,.2f}**")
+        if budget is not None:
+            lines[-1] += f" / AED {budget:,.2f} budget"
+    else:
+        lines.append("I couldn't verify a suitable product selection from the catalog results.")
+        if budget is not None:
+            lines.append(f"No verified selection was returned within the AED {budget:,.2f} budget.")
+
+    unavailable = [
+        component["name"]
+        for index, component in enumerate(components)
+        if not candidates_by_component[index]
+    ]
+    unselected = [
+        component["name"]
+        for index, component in enumerate(components)
+        if candidates_by_component[index] and index not in selected_components
+    ]
+    if unavailable:
+        lines.append(f"\nNo in-stock catalog matches were found for: {', '.join(unavailable)}.")
+    if unselected:
+        lines.append(f"\nNo product was selected for: {', '.join(unselected)}.")
+
+    products = [product for _, product in selected]
+    return {
+        "answer": "\n".join(lines),
+        "tool_trace": trace,
+        "products": products,
+        "bundle_verified": True,
+        "model": OLLAMA_MODEL,
+        "iterations": 2 + len(components),
+    }
+
+
+async def run_bundle_workflow(message: str, db: Session) -> dict:
+    timeout = httpx.Timeout(
+        OLLAMA_TIMEOUT_SECONDS,
+        connect=30.0,
+        read=OLLAMA_TIMEOUT_SECONDS,
+        write=30.0,
+    )
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        components = await plan_bundle_components(client, message)
+        if not components:
+            return {
+                "answer": "I couldn't identify specific product categories for this request. Please describe the setup or items you need.",
+                "tool_trace": [],
+                "products": [],
+                "bundle_verified": True,
+                "model": OLLAMA_MODEL,
+                "iterations": 1,
+            }
+        budget = extract_bundle_budget(message)
+        trace, candidates = search_bundle_components(components, db, budget)
+        selection = {}
+        if any(candidates):
+            selection = await select_bundle_products(client, message, components, candidates, budget)
+        return build_verified_bundle_response(components, candidates, selection, budget, trace)
+
+
 async def run_agent(message: str, session_id: str, db: Session, history: list | None = None):
     """
     Non-streaming multi-step agent execution loop.
@@ -178,6 +454,9 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
     4. Executes requested tools in SQLite via `execute_tool`.
     5. Appends tool results to context and repeats until model emits final text or hits iteration limit.
     """
+    if is_bundle_request(message):
+        return await run_bundle_workflow(message, db)
+
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         *format_history(history),
@@ -297,6 +576,20 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
     - 'done': Final payload containing complete answer, full trace, and metrics.
     - 'error': Exception diagnostics in case of transport failure.
     """
+    if is_bundle_request(message):
+        try:
+            yield f"data: {json.dumps({'type': 'token', 'content': 'Planning the requested setup and checking the catalog...'})}\n\n"
+            completion = await run_bundle_workflow(message, db)
+            yield f"data: {json.dumps({'type': 'reset_content'})}\n\n"
+            for entry in completion["tool_trace"]:
+                yield f"data: {json.dumps({'type': 'tool_start', 'tool': entry['tool'], 'arguments': entry['arguments']})}\n\n"
+                yield f"data: {json.dumps({'type': 'tool_end', 'tool': entry['tool'], 'arguments': entry['arguments'], 'result': entry['result']})}\n\n"
+            yield f"data: {json.dumps({'type': 'token', 'content': completion['answer']})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', **completion})}\n\n"
+        except Exception as exc:
+            yield f"data: {json.dumps({'type': 'error', 'error': f'{type(exc).__name__}: {exc}'})}\n\n"
+        return
+
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         *format_history(history),
