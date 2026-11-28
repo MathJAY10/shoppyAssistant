@@ -1,6 +1,10 @@
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
 httpx==0.28.1
-pydantic==2.10.4
-SQLAlchemy==2.0.36
-psycopg[binary]==3.2.3
+pydantic==2.14.2
+SQLAlchemy==2.0.58
+psycopg[binary]>=3.3.6
+PyJWT>=2.8
+pwdlib[bcrypt,argon2]>=0.2.1
+email-validator>=2.0
+python-dotenv>=1.0
