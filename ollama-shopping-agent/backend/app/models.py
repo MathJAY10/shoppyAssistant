@@ -15,6 +15,8 @@ class Product(Base):
     stock: Mapped[int] = mapped_column(Integer, default=0)
     description: Mapped[str] = mapped_column(Text, default="")
     features_json: Mapped[str] = mapped_column(Text, default="[]")
+    image_url: Mapped[str] = mapped_column(String(500), default="")
+    images_json: Mapped[str] = mapped_column(Text, default="[]")
 
 class CartItem(Base):
     __tablename__ = "cart_items"

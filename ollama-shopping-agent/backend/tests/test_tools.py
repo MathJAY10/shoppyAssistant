@@ -5,7 +5,7 @@ import httpx
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.database import Base
-from app.models import Product
+from app.models import CartItem, Product
 from app.seed import seed_products
 from app.tools import TOOL_DEFINITIONS, execute_tool
 from app.catalog import combine_hybrid_results, product_dict
@@ -64,6 +64,31 @@ def test_hybrid_search_respects_result_limit():
 
     assert len(results) == 2
 
+def test_seed_replaces_catalog_once_and_preserves_catalog_images(db_session):
+    products = db_session.query(Product).all()
+    assert len(products) == 17
+    assert product_dict(db_session.get(Product, "P1001"))["images"] == ["/wheat bread.jpg"]
+
+    db_session.add(CartItem(session_id="catalog_seed_test", product_id="P1001", quantity=1))
+    db_session.commit()
+    seed_products(db_session)
+    assert db_session.query(CartItem).count() == 1
+
+    db_session.add(Product(
+        id="LEGACY",
+        name="Old catalog item",
+        brand="Old",
+        category="Old",
+        price=1,
+        currency="AED",
+    ))
+    db_session.commit()
+    seed_products(db_session)
+
+    assert db_session.query(Product).count() == 17
+    assert db_session.get(Product, "LEGACY") is None
+    assert db_session.query(CartItem).count() == 0
+
 def test_bundle_request_detection_and_budget_parsing():
     assert is_bundle_request("I need an entire work from home office setup under AED 10,000")
     assert extract_bundle_budget("I need an entire work from home office setup under AED 10,000") == 10000
@@ -91,8 +116,8 @@ def test_direct_cart_add_uses_named_catalog_item_not_stale_history(db_session, m
 
     assert result["tool_trace"][0]["tool"] == "add_to_cart"
     assert result["tool_trace"][0]["arguments"]["product_id"] == "bread"
-    assert result["tool_trace"][0]["result"]["product"]["id"] == "P7001"
-    assert "Artisan Fresh Sourdough Bread Loaf" in result["answer"]
+    assert result["tool_trace"][0]["result"]["product"]["id"] == "P1001"
+    assert "Whole Wheat Artisan Bread" in result["answer"]
 
 def test_streaming_direct_cart_add_uses_named_catalog_item(db_session, monkeypatch):
     async def unexpected_ollama_call(*args, **kwargs):
@@ -116,8 +141,8 @@ def test_streaming_direct_cart_add_uses_named_catalog_item(db_session, monkeypat
     events = asyncio.run(collect_events())
     done = next(event for event in events if event["type"] == "done")
 
-    assert done["tool_trace"][0]["result"]["product"]["id"] == "P7001"
-    assert "Artisan Fresh Sourdough Bread Loaf" in done["answer"]
+    assert done["tool_trace"][0]["result"]["product"]["id"] == "P1001"
+    assert "Whole Wheat Artisan Bread" in done["answer"]
 
 def test_bundle_components_are_normalized_and_deduplicated():
     components = normalize_bundle_components({
@@ -135,23 +160,23 @@ def test_bundle_components_are_normalized_and_deduplicated():
     ]
 
 def test_bundle_response_uses_only_searched_products_and_catalog_facts(db_session):
-    chair = product_dict(db_session.get(Product, "P8002"))
+    chair = product_dict(db_session.get(Product, "P2001"))
     components = [{"name": "Chair", "query": "office chair"}]
     response = build_verified_bundle_response(
         components,
         [[chair]],
-        {"selections": [{"component_index": 0, "product_id": "P8002"}]},
+        {"selections": [{"component_index": 0, "product_id": "P2001"}]},
         budget=1000,
         trace=[],
     )
 
-    assert [product["id"] for product in response["products"]] == ["P8002"]
+    assert [product["id"] for product in response["products"]] == ["P2001"]
     assert chair["name"] in response["answer"]
     assert f"AED {chair['price']:,.2f}" in response["answer"]
     assert "Total: AED" in response["answer"]
 
 def test_bundle_response_rejects_unsearched_products_and_over_budget_selections(db_session):
-    chair = product_dict(db_session.get(Product, "P8002"))
+    chair = product_dict(db_session.get(Product, "P2001"))
     components = [{"name": "Chair", "query": "office chair"}]
 
     fabricated = build_verified_bundle_response(
@@ -167,7 +192,7 @@ def test_bundle_response_rejects_unsearched_products_and_over_budget_selections(
     over_budget = build_verified_bundle_response(
         components,
         [[chair]],
-        {"selections": [{"component_index": 0, "product_id": "P8002"}]},
+        {"selections": [{"component_index": 0, "product_id": "P2001"}]},
         budget=chair["price"] - 1,
         trace=[],
     )
@@ -175,8 +200,8 @@ def test_bundle_response_rejects_unsearched_products_and_over_budget_selections(
     assert "within the AED" in over_budget["answer"]
 
 def test_bundle_response_enforces_combined_budget_and_reports_empty_searches(db_session):
-    bread = product_dict(db_session.get(Product, "P7001"))
-    butter = product_dict(db_session.get(Product, "P7002"))
+    bread = product_dict(db_session.get(Product, "P1001"))
+    butter = product_dict(db_session.get(Product, "P1002"))
     components = [
         {"name": "Bread", "query": "bread"},
         {"name": "Butter", "query": "butter"},
@@ -187,8 +212,8 @@ def test_bundle_response_enforces_combined_budget_and_reports_empty_searches(db_
         [[bread], [butter], []],
         {
             "selections": [
-                {"component_index": 0, "product_id": "P7001"},
-                {"component_index": 1, "product_id": "P7002"},
+                {"component_index": 0, "product_id": "P1001"},
+                {"component_index": 1, "product_id": "P1002"},
             ]
         },
         budget=20,
@@ -227,7 +252,7 @@ def test_bundle_workflow_plans_searches_and_selects_only_catalog_items(db_sessio
                     "components": [{"name": "Chair", "query": "ErgoMax office chair"}]
                 })
             return FakeResponse({
-                "selections": [{"component_index": 0, "product_id": "P8002"}]
+                "selections": [{"component_index": 0, "product_id": "P2001"}]
             })
 
     monkeypatch.setattr("app.agent.httpx.AsyncClient", FakeClient)
@@ -238,7 +263,7 @@ def test_bundle_workflow_plans_searches_and_selects_only_catalog_items(db_sessio
         )
     )
 
-    assert [product["id"] for product in result["products"]] == ["P8002"]
+    assert [product["id"] for product in result["products"]] == ["P2001"]
     assert result["tool_trace"][0]["tool"] == "search_products"
     assert result["tool_trace"][0]["result"]["products"]
     assert "AED 899.00" in result["answer"]
@@ -251,22 +276,19 @@ def test_search_products_tool(db_session):
         assert p["price"] <= 2500
         assert p["stock"] > 0
 
-def test_search_samsung_refrigerator_excludes_phones_and_other_brands(db_session):
-    result = execute_tool("search_products", {"query": "Find a Samsung refrigerator under AED 2,500 that is in stock", "max_price": 2500, "in_stock": "true"}, db_session, "test_session")
+def test_search_samsung_phone_returns_only_samsung_smartphones(db_session):
+    result = execute_tool("search_products", {"query": "Find a Samsung phone under AED 2,500 that is in stock", "max_price": 2500, "in_stock": "true"}, db_session, "test_session")
     assert "products" in result
     assert len(result["products"]) > 0
     for p in result["products"]:
         assert p["brand"] == "Samsung"
-        assert p["category"] == "Refrigerator"
-        assert "Whirlpool" not in p["name"]
+        assert p["category"] == "Smartphone"
+        assert "Samsung" in p["name"]
 
-def test_search_misspelled_refregerator(db_session):
-    result = execute_tool("search_products", {"query": "samsung refregerator", "max_price": 2500, "in_stock": "true"}, db_session, "test_session")
+def test_search_refrigerator_returns_no_products_from_restricted_catalog(db_session):
+    result = execute_tool("search_products", {"query": "samsung refrigerator", "max_price": 2500, "in_stock": "true"}, db_session, "test_session")
     assert "products" in result
-    assert len(result["products"]) > 0
-    for p in result["products"]:
-        assert p["brand"] == "Samsung"
-        assert p["category"] == "Refrigerator"
+    assert result["products"] == []
 
 def test_search_phone_matches_smartphones(db_session):
     result = execute_tool("search_products", {"query": "samsung phone"}, db_session, "test_session")
@@ -308,13 +330,9 @@ def test_search_results_default_to_at_most_five(db_session):
 
 def test_search_living_room_setup_components(db_session):
     expected_products = {
-        "sofa": "P9001",
-        "tv": "P9002",
-        "coffee table": "P9010",
-        "tv console": "P9011",
-        "floor lamp": "P9012",
-        "area rug": "P9013",
-        "accent chair": "P9014",
+        "ergonomic chair": "P2001",
+        "office table": "P2003",
+        "office lamp": "P2004",
     }
 
     for query, product_id in expected_products.items():
@@ -322,10 +340,10 @@ def test_search_living_room_setup_components(db_session):
         assert product_id in {product["id"] for product in results["products"]}, query
 
 def test_search_desk_and_desk_lamp(db_session):
-    desk = execute_tool("search_products", {"query": "writing desk", "in_stock": True}, db_session, "desk_search")
-    lamp = execute_tool("search_products", {"query": "desk lamp", "in_stock": True}, db_session, "desk_search")
-    assert "P9015" in {product["id"] for product in desk["products"]}
-    assert "P9016" in {product["id"] for product in lamp["products"]}
+    desk = execute_tool("search_products", {"query": "office desk", "in_stock": True}, db_session, "desk_search")
+    lamp = execute_tool("search_products", {"query": "office lamp", "in_stock": True}, db_session, "desk_search")
+    assert "P2003" in {product["id"] for product in desk["products"]}
+    assert "P2004" in {product["id"] for product in lamp["products"]}
 
 def test_search_products_rejects_empty_query(db_session):
     result = execute_tool("search_products", {"query": ""}, db_session, "empty_search")
@@ -448,7 +466,7 @@ def test_search_tool_cannot_apply_constraints_missing_from_user_request(db_sessi
     result = execute_tool("search_products", arguments, db_session, "bread_search")
 
     assert arguments == {"query": "bread"}
-    assert [product["id"] for product in result["products"]] == ["P7001"]
+    assert [product["id"] for product in result["products"]] == ["P1001"]
     assert normalize_search_arguments_for_intent(
         {"query": "bread", "max_price": 20},
         "bread under AED 20",
@@ -489,30 +507,30 @@ def test_cart_operations(db_session):
 def test_complementary_recommendations_stop_after_one_step(db_session):
     session_id = "test_one_step_recommendations"
 
-    bread = execute_tool("add_to_cart", {"product_id": "P7001"}, db_session, session_id)
-    assert bread["recommendation"]["id"] == "P7002"
+    bread = execute_tool("add_to_cart", {"product_id": "P1001"}, db_session, session_id)
+    assert bread["recommendation"]["id"] == "P1002"
 
-    butter = execute_tool("add_to_cart", {"product_id": "P7002"}, db_session, session_id)
+    butter = execute_tool("add_to_cart", {"product_id": "P1002"}, db_session, session_id)
     assert butter["recommendation"] is None
 
-    desk = execute_tool("add_to_cart", {"product_id": "P8001"}, db_session, session_id)
-    assert desk["recommendation"]["id"] == "P8002"
+    desk = execute_tool("add_to_cart", {"product_id": "P2003"}, db_session, session_id)
+    assert desk["recommendation"]["id"] == "P2004"
 
-    chair = execute_tool("add_to_cart", {"product_id": "P8002"}, db_session, session_id)
-    assert chair["recommendation"] is None
+    lamp = execute_tool("add_to_cart", {"product_id": "P2004"}, db_session, session_id)
+    assert lamp["recommendation"] is None
 
-    laptop = execute_tool("add_to_cart", {"product_id": "P2001"}, db_session, session_id)
-    assert laptop["recommendation"]["id"] == "P8004"
+    laptop = execute_tool("add_to_cart", {"product_id": "P4001"}, db_session, session_id)
+    assert laptop["recommendation"]["id"] == "P5003"
 
-    keyboard_combo = execute_tool("add_to_cart", {"product_id": "P8004"}, db_session, session_id)
-    assert keyboard_combo["recommendation"] is None
+    mouse = execute_tool("add_to_cart", {"product_id": "P5003"}, db_session, session_id)
+    assert mouse["recommendation"] is None
 
 def test_complementary_item_already_in_cart_is_not_recommended(db_session):
     session_id = "test_existing_complementary"
-    headphones = execute_tool("add_to_cart", {"product_id": "P3001"}, db_session, session_id)
+    headphones = execute_tool("add_to_cart", {"product_id": "P5001"}, db_session, session_id)
     assert headphones["success"] is True
 
-    phone = execute_tool("add_to_cart", {"product_id": "P5002"}, db_session, session_id)
+    phone = execute_tool("add_to_cart", {"product_id": "P3001"}, db_session, session_id)
     assert phone["success"] is True
     assert phone["recommendation"] is None
 

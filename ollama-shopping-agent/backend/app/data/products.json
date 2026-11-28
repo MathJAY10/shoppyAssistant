@@ -1,725 +1,257 @@
 [
   {
     "id": "P1001",
-    "name": "Samsung Double Door 253L Refrigerator",
-    "brand": "Samsung",
-    "category": "Refrigerator",
-    "price": 2299,
+    "name": "Whole Wheat Artisan Bread",
+    "brand": "Baker's Choice",
+    "category": "Grocery",
+    "price": 12,
     "currency": "AED",
-    "rating": 4.4,
-    "review_count": 318,
-    "stock": 7,
-    "features": [
-      "253L capacity",
-      "Frost Free",
-      "Digital Inverter",
-      "2 Star energy rating"
-    ],
-    "description": "A frost-free double-door refrigerator for small and medium households."
+    "stock": 40,
+    "rating": 4.6,
+    "review_count": 128,
+    "description": "Freshly baked whole wheat sliced loaf rich in fiber, ideal for daily breakfast toast.",
+    "features": ["100% Whole Wheat", "No Artificial Preservatives", "Soft Sliced Loaf"],
+    "image_url": "/wheat bread.jpg",
+    "images": ["/wheat bread.jpg"]
   },
   {
     "id": "P1002",
-    "name": "Samsung 345L Convertible Refrigerator",
-    "brand": "Samsung",
-    "category": "Refrigerator",
-    "price": 3199,
-    "currency": "AED",
-    "rating": 4.6,
-    "review_count": 204,
-    "stock": 3,
-    "features": [
-      "345L capacity",
-      "Convertible freezer",
-      "Digital Inverter",
-      "Twin Cooling"
-    ],
-    "description": "A larger convertible refrigerator with flexible freezer storage."
-  },
-  {
-    "id": "P1003",
-    "name": "LG 260L Smart Inverter Refrigerator",
-    "brand": "LG",
-    "category": "Refrigerator",
-    "price": 2149,
-    "currency": "AED",
-    "rating": 4.3,
-    "review_count": 271,
-    "stock": 0,
-    "features": [
-      "260L capacity",
-      "Smart Inverter Compressor",
-      "Moist Balance Crisper",
-      "2 Star energy rating"
-    ],
-    "description": "A smart-inverter refrigerator with balanced storage."
-  },
-  {
-    "id": "P1004",
-    "name": "Whirlpool 265L Frost Free Refrigerator",
-    "brand": "Whirlpool",
-    "category": "Refrigerator",
-    "price": 1999,
-    "currency": "AED",
-    "rating": 4.1,
-    "review_count": 159,
-    "stock": 12,
-    "features": [
-      "265L capacity",
-      "Frost Free",
-      "IntelliSense Inverter",
-      "Multi Air Flow"
-    ],
-    "description": "A frost-free refrigerator with multi-airflow cooling."
-  },
-  {
-    "id": "P2001",
-    "name": "Apple MacBook Air 13-inch M3",
-    "brand": "Apple",
-    "category": "Laptop",
-    "price": 4299,
-    "currency": "AED",
-    "rating": 4.8,
-    "review_count": 522,
-    "stock": 5,
-    "features": [
-      "Apple M3",
-      "13-inch display",
-      "16GB unified memory",
-      "256GB SSD"
-    ],
-    "description": "A lightweight laptop for everyday productivity."
-  },
-  {
-    "id": "P2002",
-    "name": "Dell Inspiron 15 Intel Core i7",
-    "brand": "Dell",
-    "category": "Laptop",
-    "price": 2899,
-    "currency": "AED",
-    "rating": 4.2,
-    "review_count": 188,
-    "stock": 9,
-    "features": [
-      "Intel Core i7",
-      "15.6-inch display",
-      "16GB RAM",
-      "512GB SSD"
-    ],
-    "description": "A general-purpose 15-inch laptop with Intel Core i7."
-  },
-  {
-    "id": "P3001",
-    "name": "Sony WH-1000XM5 Wireless Headphones",
-    "brand": "Sony",
-    "category": "Headphones",
-    "price": 1199,
-    "currency": "AED",
-    "rating": 4.7,
-    "review_count": 840,
-    "stock": 14,
-    "features": [
-      "Active noise cancellation",
-      "Bluetooth",
-      "30-hour battery",
-      "Multipoint"
-    ],
-    "description": "Over-ear wireless headphones with active noise cancellation."
-  },
-  {
-    "id": "P4001",
-    "name": "Samsung Galaxy S24 Ultra 5G",
-    "brand": "Samsung",
-    "category": "Smartphone",
-    "price": 4199,
-    "currency": "AED",
-    "rating": 4.9,
-    "review_count": 680,
-    "stock": 8,
-    "features": [
-      "200MP Quad Camera",
-      "Snapdragon 8 Gen 3",
-      "6.8-inch AMOLED 120Hz",
-      "S-Pen included",
-      "5000mAh Battery"
-    ],
-    "description": "Flagship Samsung smartphone featuring titanium frame, Galaxy AI, and 200MP camera system."
-  },
-  {
-    "id": "P4002",
-    "name": "Samsung Galaxy S24 5G",
-    "brand": "Samsung",
-    "category": "Smartphone",
-    "price": 2999,
-    "currency": "AED",
-    "rating": 4.6,
-    "review_count": 420,
-    "stock": 11,
-    "features": [
-      "50MP Triple Camera",
-      "Galaxy AI",
-      "6.2-inch Dynamic AMOLED 2X",
-      "4000mAh Battery"
-    ],
-    "description": "Compact premium flagship phone with vibrant display and Galaxy AI capabilities."
-  },
-  {
-    "id": "P4003",
-    "name": "Samsung Galaxy A54 5G",
-    "brand": "Samsung",
-    "category": "Smartphone",
-    "price": 1149,
-    "currency": "AED",
-    "rating": 4.3,
-    "review_count": 510,
-    "stock": 15,
-    "features": [
-      "50MP OIS Camera",
-      "6.4-inch Super AMOLED 120Hz",
-      "5000mAh 2-day Battery",
-      "IP67 Water Resistance"
-    ],
-    "description": "Affordable Samsung phone delivering great display, dependable cameras, and long battery life."
-  },
-  {
-    "id": "P5001",
-    "name": "Apple iPhone 15 Pro Max",
-    "brand": "Apple",
-    "category": "Smartphone",
-    "price": 4699,
-    "currency": "AED",
-    "rating": 4.9,
-    "review_count": 910,
-    "stock": 6,
-    "features": [
-      "A17 Pro chip",
-      "Titanium design",
-      "48MP main camera with 5x telephoto",
-      "Action button",
-      "USB-C"
-    ],
-    "description": "Apple's top-tier phone with titanium body, periscope 5x zoom, and A17 Pro performance."
-  },
-  {
-    "id": "P5002",
-    "name": "Apple iPhone 15",
-    "brand": "Apple",
-    "category": "Smartphone",
-    "price": 3299,
-    "currency": "AED",
-    "rating": 4.7,
-    "review_count": 780,
-    "stock": 10,
-    "features": [
-      "Dynamic Island",
-      "48MP main camera",
-      "A16 Bionic chip",
-      "USB-C",
-      "All-day battery life"
-    ],
-    "description": "Mainstream Apple iPhone with Dynamic Island, high-resolution photography, and USB-C port."
-  },
-  {
-    "id": "P5003",
-    "name": "Apple iPhone 13",
-    "brand": "Apple",
-    "category": "Smartphone",
-    "price": 2099,
-    "currency": "AED",
-    "rating": 4.5,
-    "review_count": 1250,
-    "stock": 14,
-    "features": [
-      "Dual 12MP Camera with Sensor-Shift",
-      "A15 Bionic chip",
-      "Super Retina XDR display",
-      "Cinematic mode"
-    ],
-    "description": "Great value Apple iPhone offering reliable A15 Bionic speed, excellent battery life, and dual cameras."
-  },
-  {
-    "id": "P6001",
-    "name": "Google Pixel 8 Pro",
-    "brand": "Google",
-    "category": "Smartphone",
-    "price": 2899,
-    "currency": "AED",
-    "rating": 4.6,
-    "review_count": 340,
-    "stock": 5,
-    "features": [
-      "Google Tensor G3",
-      "50MP Triple Camera with Best Take",
-      "6.7-inch Super Actua display",
-      "7 years of OS updates"
-    ],
-    "description": "Google's AI-focused flagship phone with stellar computational photography and clean Android."
-  },
-  {
-    "id": "P7001",
-    "name": "Artisan Fresh Sourdough Bread Loaf 500g",
-    "brand": "Baker's Choice",
-    "category": "Grocery",
-    "price": 15,
-    "currency": "AED",
-    "rating": 4.8,
-    "review_count": 420,
-    "stock": 25,
-    "features": [
-      "Natural slow sourdough fermentation",
-      "Crispy crust and soft airy crumb",
-      "No artificial preservatives",
-      "500g freshly baked loaf"
-    ],
-    "description": "Freshly baked artisan sourdough bread loaf, ideal for sandwiches and breakfast toast."
-  },
-  {
-    "id": "P7002",
     "name": "Lurpak Pure Salted Butter 200g",
     "brand": "Lurpak",
     "category": "Grocery",
     "price": 18,
     "currency": "AED",
-    "rating": 4.9,
-    "review_count": 680,
-    "stock": 40,
-    "features": [
-      "100% fresh Danish cow milk",
-      "Lightly salted",
-      "Rich creamy texture",
-      "200g block"
-    ],
-    "description": "Premium Danish salted butter made with natural ingredients. The perfect pairing for fresh artisan bread and toast."
+    "stock": 35,
+    "rating": 4.8,
+    "review_count": 245,
+    "description": "Creamy Danish salted butter crafted from fresh cow's milk for spreading and baking.",
+    "features": ["Pure Dairy Butter", "200g Pack", "Rich Creamy Texture"],
+    "image_url": "/butter.jpg",
+    "images": ["/butter.jpg"]
   },
   {
-    "id": "P7003",
-    "name": "Bonne Maman Strawberry Preserves Jam 370g",
+    "id": "P1003",
+    "name": "Bonne Maman Strawberry Fruit Jam 370g",
     "brand": "Bonne Maman",
     "category": "Grocery",
     "price": 22,
     "currency": "AED",
+    "stock": 30,
     "rating": 4.7,
-    "review_count": 310,
-    "stock": 18,
-    "features": [
-      "Real whole strawberry fruit chunks",
-      "Traditional French recipe",
-      "Non-GMO, no artificial coloring",
-      "370g glass jar"
-    ],
-    "description": "Classic French strawberry preserves jam made with ripe whole fruits. Delicious spread for fresh bread and butter."
+    "review_count": 190,
+    "description": "Traditional French strawberry preserve made with real fruit chunks and natural cane sugar.",
+    "features": ["Real Strawberry Chunks", "No High-Fructose Syrup", "370g Glass Jar"],
+    "image_url": "/jam.jpg",
+    "images": ["/jam.jpg"]
   },
   {
-    "id": "P8001",
-    "name": "FlexiSpot Electric Standing Desk (140x70cm)",
-    "brand": "FlexiSpot",
-    "category": "Office Furniture",
-    "price": 1499,
-    "currency": "AED",
-    "rating": 4.8,
-    "review_count": 390,
-    "stock": 10,
-    "features": [
-      "Quiet dual motor electric lift",
-      "4 memory height presets (71-119cm)",
-      "Solid 140x70cm wooden desktop",
-      "Built-in cable management & anti-collision"
-    ],
-    "description": "Modern electric height-adjustable standing desk designed for ergonomic work-from-home office setups."
-  },
-  {
-    "id": "P8002",
-    "name": "ErgoMax High-Back Ergonomic Mesh Office Chair",
+    "id": "P2001",
+    "name": "ErgoMax Pro Mesh Ergonomic Chair",
     "brand": "ErgoMax",
-    "category": "Office Furniture",
+    "category": "Furniture",
     "price": 899,
     "currency": "AED",
-    "rating": 4.7,
-    "review_count": 520,
-    "stock": 15,
-    "features": [
-      "Breathable high-density mesh",
-      "Dynamic adaptive lumbar support",
-      "3D adjustable armrests",
-      "135-degree recline with tilt lock"
-    ],
-    "description": "Ergonomic mesh office chair offering superior all-day lumbar support, breathability, and posture alignment."
-  },
-  {
-    "id": "P8003",
-    "name": "Dell UltraSharp 27-inch 4K UHD USB-C Monitor",
-    "brand": "Dell",
-    "category": "Monitor",
-    "price": 1899,
-    "currency": "AED",
-    "rating": 4.9,
-    "review_count": 440,
-    "stock": 8,
-    "features": [
-      "4K UHD 3840x2160 IPS Black display",
-      "90W USB-C single cable power delivery",
-      "98% DCI-P3 color gamut",
-      "Height, swivel, pivot adjustable stand"
-    ],
-    "description": "Professional 27-inch 4K monitor with IPS Black technology and 90W USB-C hub connectivity for clean desk setups."
-  },
-  {
-    "id": "P8004",
-    "name": "Logitech MX Master 3S Wireless Mouse & Mechanical Keyboard Combo",
-    "brand": "Logitech",
-    "category": "Accessories",
-    "price": 749,
-    "currency": "AED",
-    "rating": 4.9,
-    "review_count": 890,
-    "stock": 20,
-    "features": [
-      "8000 DPI sensor on any glass surface",
-      "Quiet click mechanical keys",
-      "MagSpeed electromagnetic scrolling",
-      "Multi-device Easy-Switch pairing"
-    ],
-    "description": "Industry-standard productivity mouse and keyboard combo delivering silent tactile typing and precision navigation."
-  },
-  {
-    "id": "P8005",
-    "name": "HP DeskJet All-in-One Wireless Color Printer & Scanner",
-    "brand": "HP",
-    "category": "Printer",
-    "price": 449,
-    "currency": "AED",
-    "rating": 4.3,
-    "review_count": 315,
-    "stock": 12,
-    "features": [
-      "Wireless print, scan, and copy",
-      "High-yield color ink cartridges",
-      "HP Smart app mobile printing",
-      "Compact space-saving design"
-    ],
-    "description": "Reliable all-in-one wireless color printer and flatbed scanner for home office document workflows."
-  },
-  {
-    "id": "P8006",
-    "name": "Anker PowerExpand 8-in-1 USB-C Docking Hub",
-    "brand": "Anker",
-    "category": "Accessories",
-    "price": 299,
-    "currency": "AED",
-    "rating": 4.6,
-    "review_count": 275,
-    "stock": 22,
-    "features": [
-      "4K @ 60Hz HDMI video output",
-      "100W Power Delivery pass-through",
-      "Gigabit Ethernet & SD/TF card slots",
-      "Dual 10Gbps USB-A and USB-C data ports"
-    ],
-    "description": "Compact 8-in-1 USB-C docking station connecting dual displays, gigabit internet, and peripherals with 100W charging."
-  },
-  {
-    "id": "P9001",
-    "name": "Nordic 3-Seater Velvet Living Room Sofa",
-    "brand": "HomeStyle",
-    "category": "Living Room Furniture",
-    "price": 2499,
-    "currency": "AED",
-    "rating": 4.8,
-    "review_count": 142,
-    "stock": 8,
-    "features": [
-      "Plush stain-resistant velvet fabric",
-      "Solid hardwood frame & legs",
-      "High-density foam cushions",
-      "Contemporary Scandinavian design"
-    ],
-    "description": "Luxurious 3-seater living room sofa featuring high-resilience foam, stain-resistant velvet upholstery, and modern wooden legs."
-  },
-  {
-    "id": "P9002",
-    "name": "Samsung 65-inch Crystal 4K UHD Smart TV",
-    "brand": "Samsung",
-    "category": "Television",
-    "price": 2799,
-    "currency": "AED",
-    "rating": 4.7,
-    "review_count": 389,
     "stock": 14,
-    "features": [
-      "65-inch 4K UHD Crystal Processor",
-      "HDR10+ and PurColor technology",
-      "Smart Tizen OS with Netflix & Prime",
-      "Multiple HDMI and USB ports"
-    ],
-    "description": "Immersive 65-inch 4K UHD smart TV with crystal-clear picture quality, HDR support, and seamless streaming for living room setups."
-  },
-  {
-    "id": "P9003",
-    "name": "Oakwood 6-Seater Modern Dining & Dinner Table",
-    "brand": "HomeStyle",
-    "category": "Dining Furniture",
-    "price": 1599,
-    "currency": "AED",
-    "rating": 4.6,
-    "review_count": 98,
-    "stock": 6,
-    "features": [
-      "Solid natural oakwood construction",
-      "Seats 6 people comfortably",
-      "Scratch & water-resistant matte finish",
-      "Easy assembly with reinforced joints"
-    ],
-    "description": "Elegant 6-seater modern dining and dinner table crafted from premium solid oakwood with durable matte protective coating."
-  },
-  {
-    "id": "P9004",
-    "name": "Gallery Collection 10-Piece Wall Photo Frames Set",
-    "brand": "ArtDecor",
-    "category": "Home Decor",
-    "price": 189,
-    "currency": "AED",
-    "rating": 4.5,
-    "review_count": 215,
-    "stock": 25,
-    "features": [
-      "10 assorted frame sizes with mats",
-      "Shatter-resistant tempered glass",
-      "Hanging template and mounting hardware included",
-      "Natural wood grain black finish"
-    ],
-    "description": "Curated set of 10 wall photo frames in assorted sizes, perfect for creating an elegant living room photo wall gallery."
-  },
-  {
-    "id": "P9005",
-    "name": "Royal Embroidered Silk Men's Kurta & Sherwani Set",
-    "brand": "Manyavar",
-    "category": "Ethnic Wear",
-    "price": 899,
-    "currency": "AED",
-    "rating": 4.9,
-    "review_count": 180,
-    "stock": 12,
-    "features": [
-      "Pure art-silk blend fabric",
-      "Intricate zari and thread embroidery",
-      "Includes tailored churidar trousers",
-      "Regal mandarin collar and button placket"
-    ],
-    "description": "Exquisite designer silk men's kurta and sherwani suit with hand-detailed golden embroidery, tailored for weddings and festive galas."
-  },
-  {
-    "id": "P9006",
-    "name": "Handcrafted Leather Wedding Mojri & Ethnic Jutti Shoes",
-    "brand": "RoyalCraft",
-    "category": "Footwear",
-    "price": 249,
-    "currency": "AED",
-    "rating": 4.6,
-    "review_count": 95,
-    "stock": 18,
-    "features": [
-      "100% genuine handcrafted leather",
-      "Traditional threadwork embellishments",
-      "Cushioned memory-foam insole",
-      "Slip-resistant durable leather sole"
-    ],
-    "description": "Traditional handcrafted leather wedding mojri shoes and formal ethnic juttis designed for all-day comfort during ceremonies."
-  },
-  {
-    "id": "P9007",
-    "name": "Titan Classic Gold Dial Analog Quartz Watch",
-    "brand": "Titan",
-    "category": "Watches",
-    "price": 499,
-    "currency": "AED",
     "rating": 4.7,
-    "review_count": 310,
-    "stock": 15,
-    "features": [
-      "Champagne gold sunray dial",
-      "Genuine brown leather strap",
-      "Japanese quartz analog movement",
-      "50m water resistance with date window"
-    ],
-    "description": "Sophisticated analog dress watch featuring a gold-toned dial, genuine leather band, and timeless styling for weddings and formal attire."
+    "review_count": 312,
+    "description": "Breathable high-back mesh ergonomic office chair with adaptive lumbar support and adjustable headrest.",
+    "features": ["Dynamic Lumbar Support", "4D Adjustable Armrests", "Breathable Mesh Back", "Tilt Lock"],
+    "image_url": "/ergonomic chair.jpg",
+    "images": ["/ergonomic chair.jpg"]
   },
   {
-    "id": "P9008",
-    "name": "Ajmal Royal Amber Luxury Eau de Parfum 100ml",
-    "brand": "Ajmal",
-    "category": "Fragrance",
-    "price": 299,
-    "currency": "AED",
-    "rating": 4.8,
-    "review_count": 260,
-    "stock": 20,
-    "features": [
-      "Top notes of bergamot and spicy saffron",
-      "Heart notes of rich amber and Turkish rose",
-      "Base notes of pure oud, musk and sandalwood",
-      "Long-lasting 100ml spray bottle"
-    ],
-    "description": "Opulent luxury oriental eau de parfum perfume with captivating amber and warm oud notes, ideal for celebratory wedding occasions."
-  },
-  {
-    "id": "P9009",
-    "name": "Royal Silk Wedding Turban Safa & Groom Pagdi",
+    "id": "P2002",
+    "name": "RoyalCraft Solid Wooden Office Chair",
     "brand": "RoyalCraft",
-    "category": "Ethnic Wear",
-    "price": 159,
-    "currency": "AED",
-    "rating": 4.7,
-    "review_count": 84,
-    "stock": 16,
-    "features": [
-      "Pre-tied lightweight silk fabric",
-      "Decorative crystal brooch and feather accent",
-      "Comfortable inner lining fits all head sizes",
-      "Rich royal maroon and gold combination"
-    ],
-    "description": "Regal pre-tied silk wedding turban safa and groom pagdi accented with traditional jewel brooch, completing any wedding outfit."
-  },
-  {
-    "id": "P9010",
-    "name": "Oakline Round Wood and Metal Coffee Table",
-    "brand": "HomeStyle",
-    "category": "Living Room Furniture",
+    "category": "Furniture",
     "price": 549,
     "currency": "AED",
-    "rating": 4.6,
-    "review_count": 76,
-    "stock": 11,
-    "features": [
-      "90cm round oak-finish tabletop",
-      "Powder-coated steel legs",
-      "Scratch-resistant easy-clean surface",
-      "Assembly tools included"
-    ],
-    "description": "Compact modern living room coffee table with a warm oak finish, sized for sofas and everyday family use."
-  },
-  {
-    "id": "P9011",
-    "name": "Nordic Low TV Console with Storage",
-    "brand": "HomeStyle",
-    "category": "Living Room Furniture",
-    "price": 799,
-    "currency": "AED",
-    "rating": 4.5,
-    "review_count": 63,
-    "stock": 7,
-    "features": [
-      "Fits TVs up to 65 inches",
-      "Two cabinets and open media shelf",
-      "Cable-management opening",
-      "Walnut-look engineered wood"
-    ],
-    "description": "Low-profile TV stand and media console with practical storage for a tidy living room entertainment area."
-  },
-  {
-    "id": "P9012",
-    "name": "Arco Adjustable LED Floor Lamp",
-    "brand": "HomeStyle",
-    "category": "Lighting",
-    "price": 249,
-    "currency": "AED",
-    "rating": 4.4,
-    "review_count": 52,
-    "stock": 18,
-    "features": [
-      "Dimmable warm-to-neutral LED",
-      "Adjustable reading arm",
-      "Stable weighted metal base",
-      "Energy-efficient 12W light"
-    ],
-    "description": "Adjustable floor lamp for comfortable living room reading and soft ambient lighting beside a sofa."
-  },
-  {
-    "id": "P9013",
-    "name": "Sahara Textured Living Room Area Rug 160x230cm",
-    "brand": "HomeStyle",
-    "category": "Home Decor",
-    "price": 399,
-    "currency": "AED",
-    "rating": 4.5,
-    "review_count": 88,
-    "stock": 13,
-    "features": [
-      "160x230cm size for seating areas",
-      "Soft low-pile woven surface",
-      "Non-slip backing",
-      "Neutral sand and ivory pattern"
-    ],
-    "description": "Easy-care neutral area rug that anchors a living room sofa and coffee table seating arrangement."
-  },
-  {
-    "id": "P9014",
-    "name": "Marlow Upholstered Living Room Accent Chair",
-    "brand": "HomeStyle",
-    "category": "Living Room Furniture",
-    "price": 1099,
-    "currency": "AED",
-    "rating": 4.7,
-    "review_count": 41,
-    "stock": 5,
-    "features": [
-      "Comfortable high-density foam seat",
-      "Textured neutral upholstery",
-      "Solid wood legs",
-      "Compact profile for small rooms"
-    ],
-    "description": "A compact upholstered accent chair that adds an extra seat and complements a modern living room sofa."
-  },
-  {
-    "id": "P9015",
-    "name": "Luma Compact Writing Desk with Drawer",
-    "brand": "HomeStyle",
-    "category": "Office Furniture",
-    "price": 899,
-    "currency": "AED",
-    "rating": 4.5,
-    "review_count": 57,
-    "stock": 9,
-    "features": [
-      "100x50cm compact desktop",
-      "Single soft-close storage drawer",
-      "Scratch-resistant oak-look surface",
-      "Space-saving black metal legs"
-    ],
-    "description": "Compact writing desk for a home office, study corner, or small apartment workspace."
-  },
-  {
-    "id": "P9016",
-    "name": "Milo Rechargeable LED Desk Lamp",
-    "brand": "HomeStyle",
-    "category": "Lighting",
-    "price": 129,
-    "currency": "AED",
-    "rating": 4.3,
-    "review_count": 34,
-    "stock": 20,
-    "features": [
-      "Three brightness levels",
-      "Adjustable lamp head",
-      "USB-C rechargeable battery",
-      "Low-glare reading light"
-    ],
-    "description": "Small rechargeable desk lamp for a home office or bedside reading, with adjustable brightness."
-  },
-  {
-    "id": "P9017",
-    "name": "Solace Round Side Table with Storage Shelf",
-    "brand": "HomeStyle",
-    "category": "Living Room Furniture",
-    "price": 299,
-    "currency": "AED",
-    "rating": 4.4,
-    "review_count": 29,
     "stock": 12,
-    "features": [
-      "Compact 45cm round tabletop",
-      "Lower storage shelf",
-      "Durable wood-look finish",
-      "Easy-clean surface"
-    ],
-    "description": "Space-saving living room side table for a sofa or accent chair, with a lower shelf for books and remotes."
+    "rating": 4.5,
+    "review_count": 94,
+    "description": "Classic solid wood frame chair with cushioned seat pad for study rooms and home offices.",
+    "features": ["Solid Wood Frame", "Cushioned Comfort Seat", "Warm Walnut Finish"],
+    "image_url": "/office chair.jpg",
+    "images": ["/office chair.jpg"]
+  },
+  {
+    "id": "P2003",
+    "name": "FlexiSpot Executive Office Table",
+    "brand": "FlexiSpot",
+    "category": "Furniture",
+    "price": 1299,
+    "currency": "AED",
+    "stock": 10,
+    "rating": 4.8,
+    "review_count": 176,
+    "description": "Spacious modern office desk with integrated storage drawers and cable management.",
+    "features": ["Wide Worktop", "Built-in Storage Drawers", "Scratch-Resistant Finish"],
+    "image_url": "/office desk.jpg",
+    "images": ["/office desk.jpg"]
+  },
+  {
+    "id": "P2004",
+    "name": "HomeStyle LED Study Table Lamp",
+    "brand": "HomeStyle",
+    "category": "Lighting",
+    "price": 149,
+    "currency": "AED",
+    "stock": 25,
+    "rating": 4.6,
+    "review_count": 142,
+    "description": "Eye-care adjustable desk lamp with warm-to-cool color temperature modes and touch dimming.",
+    "features": ["3 Color Modes", "Stepless Touch Dimming", "Flexible Swing Arm"],
+    "image_url": "/office lamp.jpg",
+    "images": ["/office lamp.jpg"]
+  },
+  {
+    "id": "P3001",
+    "name": "Apple iPhone 15 Pro",
+    "brand": "Apple",
+    "category": "Smartphone",
+    "price": 4299,
+    "currency": "AED",
+    "stock": 12,
+    "rating": 4.8,
+    "review_count": 640,
+    "description": "Aerospace-grade titanium iPhone powered by A17 Pro chip with 48MP Pro camera system and USB-C.",
+    "features": ["A17 Pro Chip", "Titanium Design", "48MP Pro Camera", "120Hz ProMotion Display"],
+    "image_url": "/iphone pro.jpg",
+    "images": ["/iphone pro.jpg"]
+  },
+  {
+    "id": "P3002",
+    "name": "Apple iPhone 15 Pro Max",
+    "brand": "Apple",
+    "category": "Smartphone",
+    "price": 5099,
+    "currency": "AED",
+    "stock": 9,
+    "rating": 4.9,
+    "review_count": 820,
+    "description": "Flagship 6.7-inch Super Retina XDR titanium iPhone with 5x optical telephoto zoom and all-day battery.",
+    "features": ["6.7-inch ProMotion Display", "5x Telephoto Zoom", "A17 Pro Chip", "Titanium Frame"],
+    "image_url": "/iphone pro max.jpg",
+    "images": ["/iphone pro max.jpg"]
+  },
+  {
+    "id": "P3003",
+    "name": "Apple iPhone 15",
+    "brand": "Apple",
+    "category": "Smartphone",
+    "price": 3299,
+    "currency": "AED",
+    "stock": 15,
+    "rating": 4.7,
+    "review_count": 780,
+    "description": "Mainstream Apple iPhone with Dynamic Island, 48MP main camera, and USB-C connectivity.",
+    "features": ["Dynamic Island", "48MP Main Camera", "A16 Bionic Chip", "USB-C"],
+    "image_url": "/iphone.jpg",
+    "images": ["/iphone.jpg"]
+  },
+  {
+    "id": "P3004",
+    "name": "Samsung Galaxy S22",
+    "brand": "Samsung",
+    "category": "Smartphone",
+    "price": 2199,
+    "currency": "AED",
+    "stock": 16,
+    "rating": 4.5,
+    "review_count": 410,
+    "description": "Compact flagship Android smartphone with Dynamic AMOLED 2X 120Hz display and Nightography camera.",
+    "features": ["6.1-inch AMOLED 120Hz", "50MP Triple Camera", "Armor Aluminum Frame"],
+    "image_url": "/samsung s22.jpg",
+    "images": ["/samsung s22.jpg"]
+  },
+  {
+    "id": "P3005",
+    "name": "Samsung Galaxy S23 Ultra",
+    "brand": "Samsung",
+    "category": "Smartphone",
+    "price": 3699,
+    "currency": "AED",
+    "stock": 11,
+    "rating": 4.8,
+    "review_count": 590,
+    "description": "Galaxy S23 Ultra with built-in S Pen, 200MP adaptive pixel sensor, and Snapdragon 8 Gen 2 for Galaxy.",
+    "features": ["200MP Pro-Grade Camera", "Built-in S Pen", "6.8-inch QHD+ AMOLED"],
+    "image_url": "/samsung s23 ultra.jpg",
+    "images": ["/samsung s23 ultra.jpg"]
+  },
+  {
+    "id": "P3006",
+    "name": "Samsung Galaxy S24 Ultra",
+    "brand": "Samsung",
+    "category": "Smartphone",
+    "price": 4599,
+    "currency": "AED",
+    "stock": 10,
+    "rating": 4.9,
+    "review_count": 715,
+    "description": "Titanium Galaxy S24 Ultra featuring Galaxy AI, built-in S Pen, and anti-reflective QHD+ display.",
+    "features": ["Galaxy AI", "Titanium Frame", "200MP Quad Telephoto", "Built-in S Pen"],
+    "image_url": "/samsung s24 ultra.jpg",
+    "images": ["/samsung s24 ultra.jpg"]
+  },
+  {
+    "id": "P4001",
+    "name": "Apple MacBook Air M3",
+    "brand": "Apple",
+    "category": "Laptop",
+    "price": 4499,
+    "currency": "AED",
+    "stock": 8,
+    "rating": 4.9,
+    "review_count": 530,
+    "description": "Ultra-thin Space Gray MacBook powered by Apple M3 chip with Liquid Retina display and 18-hour battery.",
+    "features": ["Apple M3 Chip", "Liquid Retina Display", "18-Hour Battery", "MagSafe 3 Charging"],
+    "image_url": "/macbook.jpg",
+    "images": ["/macbook.jpg"]
+  },
+  {
+    "id": "P5001",
+    "name": "Sony WH-1000XM5 Wireless Headphones",
+    "brand": "Sony",
+    "category": "Headphones",
+    "price": 1199,
+    "currency": "AED",
+    "stock": 18,
+    "rating": 4.8,
+    "review_count": 465,
+    "description": "Industry-leading active noise canceling over-ear headphones with 30-hour battery life.",
+    "features": ["Active Noise Cancellation", "30-Hour Battery", "Multipoint Bluetooth"],
+    "image_url": "/headphones.jpg",
+    "images": ["/headphones.jpg"]
+  },
+  {
+    "id": "P5002",
+    "name": "Dell UltraSharp 27-inch 4K Monitor",
+    "brand": "Dell",
+    "category": "Monitor",
+    "price": 1699,
+    "currency": "AED",
+    "stock": 9,
+    "rating": 4.7,
+    "review_count": 210,
+    "description": "27-inch 4K IPS productivity monitor with slim bezels, wide color coverage, and height-adjustable stand.",
+    "features": ["27-inch 4K UHD IPS", "99% sRGB Color", "Height & Tilt Stand"],
+    "image_url": "/monitor.jpg",
+    "images": ["/monitor.jpg"]
+  },
+  {
+    "id": "P5003",
+    "name": "Logitech MX Master 3S Wireless Mouse",
+    "brand": "Logitech",
+    "category": "Accessories",
+    "price": 379,
+    "currency": "AED",
+    "stock": 22,
+    "rating": 4.8,
+    "review_count": 385,
+    "description": "Ergonomic wireless performance mouse with MagSpeed electromagnetic scrolling and quiet clicks.",
+    "features": ["MagSpeed Scroll Wheel", "8K DPI Sensor", "USB-C Quick Charge"],
+    "image_url": "/mouse.jpg",
+    "images": ["/mouse.jpg"]
   }
 ]

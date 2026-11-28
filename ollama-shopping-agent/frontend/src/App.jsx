@@ -840,16 +840,12 @@ export default function App() {
     }
   }
 
-  const categories = ['All Products', 'Laptops', 'Phones', 'Audio', 'Appliances', ...new Set(catalogProducts.map(product => product.category).filter(Boolean))]
+  const categories = ['All Products', ...new Set(catalogProducts.map(product => product.category).filter(Boolean))]
   const normalizedCategory = value => value.toLowerCase()
   const visibleProducts = catalogProducts.filter(product => {
     const category = normalizedCategory(product.category || '')
     const active = normalizedCategory(activeCategory)
-    const categoryMatches = activeCategory === 'All Products'
-      || (activeCategory === 'Phones' && /phone|mobile/i.test(category))
-      || (activeCategory === 'Audio' && /audio|headphone|earbud/i.test(category))
-      || (activeCategory === 'Appliances' && /appliance|refrigerator|fridge/i.test(category))
-      || (activeCategory !== 'Phones' && activeCategory !== 'Audio' && activeCategory !== 'Appliances' && (active === category || (activeCategory === 'Laptops' && /laptop/i.test(category))))
+    const categoryMatches = activeCategory === 'All Products' || active === category
     const query = searchQuery.trim().toLowerCase()
     const textMatches = !query || [product.name, product.brand, product.category, product.description].some(value => String(value || '').toLowerCase().includes(query))
     return categoryMatches && textMatches && (!showWishlist || wishlist.includes(product.id))

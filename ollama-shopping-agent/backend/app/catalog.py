@@ -92,9 +92,6 @@ KNOWN_BRANDS = {
 }
 
 KNOWN_CATEGORIES = {
-    "refrigerator": "Refrigerator",
-    "fridge": "Refrigerator",
-    "refregerator": "Refrigerator",
     "laptop": "Laptop",
     "laptops": "Laptop",
     "headphones": "Headphones",
@@ -108,22 +105,23 @@ KNOWN_CATEGORIES = {
     "monitor": "Monitor",
     "monitors": "Monitor",
     "mouse": "Accessories",
-    "keyboard": "Accessories",
-    "dock": "Accessories",
-    "hub": "Accessories",
-    "printer": "Printer",
+    "accessory": "Accessories",
+    "accessories": "Accessories",
     "grocery": "Grocery",
+    "furniture": "Furniture",
+    "lighting": "Lighting",
 }
 
 COMPLEMENTARY_MAP = {
-    "P7001": "P7002",  # Bread -> Butter
-    "P2001": "P8004",  # MacBook Air -> Logitech MX Master Mouse/Keyboard
-    "P2002": "P8004",  # Dell Inspiron -> Logitech MX Master Combo
-    "P8001": "P8002",  # Standing Desk -> Ergonomic Office Chair
-    "P8003": "P8006",  # 4K Monitor -> USB-C Docking Hub
-    "P4001": "P3001",  # Galaxy S24 Ultra -> Sony Noise Canceling Headphones
-    "P5001": "P3001",  # iPhone 15 Pro Max -> Sony Headphones
-    "P5002": "P3001",  # iPhone 15 -> Sony Headphones
+    "P1001": "P1002",
+    "P2003": "P2004",
+    "P4001": "P5003",
+    "P3001": "P5001",
+    "P3002": "P5001",
+    "P3003": "P5001",
+    "P3004": "P5001",
+    "P3005": "P5001",
+    "P3006": "P5001",
 }
 
 def product_dict(p: Product):
@@ -143,6 +141,8 @@ def product_dict(p: Product):
         "stock": p.stock,
         "features": json.loads(p.features_json or "[]"),
         "description": p.description,
+        "image_url": p.image_url or "",
+        "images": json.loads(p.images_json or "[]"),
     }
 
 def search_products(db: Session, query: str = "", max_price: float | None = None, brand: str | None = None, in_stock: bool = False, limit: int = 5):
@@ -177,6 +177,9 @@ def search_products(db: Session, query: str = "", max_price: float | None = None
             if clean_t not in KNOWN_BRANDS and clean_t not in KNOWN_CATEGORIES and canonical not in KNOWN_CATEGORIES:
                 remaining_terms.append(canonical)
 
+    if "office" in remaining_terms and len(remaining_terms) > 1:
+        remaining_terms.remove("office")
+
     # Step 2: Build parameterized query across name, description, category, and features
     stmt = select(Product)
     if detected_brand:
@@ -209,6 +212,8 @@ def search_products(db: Session, query: str = "", max_price: float | None = None
             product for product in lexical_results
             if intent_term in product["name"].lower()
             or intent_term in product["category"].lower()
+            or intent_term in product["description"].lower()
+            or intent_term in " ".join(product["features"]).lower()
         ]
     if (
         not query.strip()

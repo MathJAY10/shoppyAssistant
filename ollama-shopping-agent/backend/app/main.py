@@ -1,7 +1,7 @@
 import json
 import logging
 import httpx
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.responses import StreamingResponse
@@ -26,9 +26,21 @@ from .vector_search import (
 
 logger = logging.getLogger(__name__)
 
+def migrate_product_image_columns():
+    columns = {column["name"] for column in inspect(engine).get_columns("products")}
+    migrations = {
+        "image_url": "VARCHAR(500) NOT NULL DEFAULT ''",
+        "images_json": "TEXT NOT NULL DEFAULT '[]'",
+    }
+    with engine.begin() as connection:
+        for column, definition in migrations.items():
+            if column not in columns:
+                connection.execute(text(f"ALTER TABLE products ADD COLUMN {column} {definition}"))
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    migrate_product_image_columns()
     if vector_search_supported(engine):
         initialize_vector_store(engine)
     with Session(engine) as db:
