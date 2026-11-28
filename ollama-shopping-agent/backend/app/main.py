@@ -1,15 +1,18 @@
 import json
 import logging
+import httpx
+from sqlalchemy import select
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, Header
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from .database import Base, engine, get_db
+from .config import OLLAMA_BASE_URL, OLLAMA_MODEL
 from .models import Product
 from .schemas import ChatRequest, CartMutation
 from .seed import seed_products
-from .catalog import search_products, get_product_details, cart_summary, add_to_cart, remove_from_cart
+from .catalog import search_products, get_product_details, product_dict, cart_summary, add_to_cart, remove_from_cart
 from .agent import run_agent, run_agent_stream
 from .guardrails import check_input_guardrail
 from .vector_search import (
@@ -52,14 +55,51 @@ def valid_session(session_id: str):
 
 @app.get("/api/health")
 def health():
+    ollama_status = {"status": "offline", "detail": f"Cannot reach Ollama at {OLLAMA_BASE_URL}."}
+    try:
+        response = httpx.get(
+            f"{OLLAMA_BASE_URL}/api/tags",
+            timeout=httpx.Timeout(2.0, connect=1.0),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        available_models = {
+            model.get("name") or model.get("model")
+            for model in (payload.get("models", []) if isinstance(payload, dict) else [])
+            if isinstance(model, dict)
+        }
+        if OLLAMA_MODEL in available_models or f"{OLLAMA_MODEL}:latest" in available_models:
+            ollama_status = {"status": "online"}
+        else:
+            ollama_status = {
+                "status": "model_missing",
+                "detail": f"Ollama is running, but model '{OLLAMA_MODEL}' is not installed.",
+            }
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("Ollama health check failed: %s", exc)
+        ollama_status = {
+            "status": "offline",
+            "detail": f"Cannot reach Ollama at {OLLAMA_BASE_URL}: {type(exc).__name__}.",
+        }
+
     return {
         "status": "ok",
         "service": "ollama-shopping-agent",
+        "model": OLLAMA_MODEL,
+        "ollama": ollama_status,
         "hybrid_search": get_vector_search_status(),
     }
 
 @app.get("/api/products")
 def products(q: str = "", max_price: float | None = None, in_stock: bool = False, db: Session = Depends(get_db)):
+    if not q.strip():
+        stmt = select(Product)
+        if max_price is not None and max_price > 0:
+            stmt = stmt.where(Product.price <= max_price)
+        if in_stock:
+            stmt = stmt.where(Product.stock > 0)
+        items = [product_dict(product) for product in db.scalars(stmt.order_by(Product.rating.desc())).all()]
+        return {"items": items}
     return {"items": search_products(db, q, max_price, in_stock=in_stock)}
 
 @app.get("/api/products/{product_id}")

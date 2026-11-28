@@ -1,10 +1,13 @@
 import json
+import logging
 import re
 from typing import AsyncGenerator
 import httpx
 from sqlalchemy.orm import Session
 from .config import OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_TIMEOUT_SECONDS, MAX_TOOL_ITERATIONS
 from .tools import TOOL_DEFINITIONS, execute_tool
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are ShopMate AI. For any broad, multi-item, or goal-oriented request, first decompose the user's goal into individual product types/components, then call `search_products` separately for each component to check actual inventory. Only recommend products returned by your tools, never invent items, and keep the total selection within the user's budget.
 
@@ -69,6 +72,18 @@ def is_add_to_cart_request(message: str) -> bool:
     """
     m = message.strip().lower()
     return bool(re.search(r'\b(add|put|buy)\b', m) or m in ("yes", "yes please", "sure", "add it", "add to cart", "yes add to cart"))
+
+def extract_cart_item_query(message: str) -> str | None:
+    """Extract a named item from a direct add-to-cart command."""
+    query = re.sub(r"[?.!,;]+$", "", message.strip()).strip()
+    query = re.sub(r"^(?:(?:please|hey)\s+)?(?:can|could|would)\s+(?:you|u)\s+", "", query, flags=re.IGNORECASE)
+    query = re.sub(r"^(?:please\s+)?(?:add|put|buy)\s+", "", query, flags=re.IGNORECASE)
+    query = re.sub(r"\s+please$", "", query, flags=re.IGNORECASE)
+    query = re.sub(r"[?.!,;]+$", "", query).strip()
+    query = re.sub(r"\s+(?:to|in|into)\s+(?:(?:the|my)\s+)?cart$", "", query, flags=re.IGNORECASE).strip()
+    if not query or query.lower() in {"it", "this", "that", "one", "item", "product", "these", "those"}:
+        return None
+    return query
 
 def resolve_target_product_id(arguments_pid: str | None, trace: list, history: list | None, message: str = "") -> str:
     """
@@ -145,6 +160,16 @@ def build_cart_add_response(result: dict, trace: list, iterations: int) -> dict:
         "iterations": iterations,
     }
 
+def direct_cart_add_response(message: str, session_id: str, db: Session) -> dict | None:
+    query = extract_cart_item_query(message)
+    if not query:
+        return None
+
+    arguments = {"product_id": query}
+    result = execute_tool("add_to_cart", arguments, db, session_id)
+    trace = [{"tool": "add_to_cart", "arguments": arguments, "result": result}]
+    return build_cart_add_response(result, trace, 1)
+
 def grounded_single_search_answer(message: str, trace: list) -> str | None:
     if any(term in message.lower() for term in (
         "setup", "room", "outfit", "bundle", "compare", "versus", " vs ", "multiple", "several",
@@ -179,6 +204,109 @@ _BUDGET_RE = re.compile(
     re.IGNORECASE,
 )
 
+
+def is_comparison_request(message: str) -> bool:
+    lowered = message.lower()
+    return any(term in lowered for term in ("compare", "versus", " vs ", "between"))
+
+_VAGUE_SHOPPING_REQUEST_RE = re.compile(
+    r"^\s*(?:(?:hi|hello|hey)[,! ]*)?"
+    r"(?:(?:can|could|would)\s+you\s+)?"
+    r"(?:please\s+)?"
+    r"(?:help\s+me\s+(?:to\s+)?(?:find|choose|pick|shop)|"
+    r"i\s+(?:need|want)\s+help\s+(?:finding|choosing|picking)|"
+    r"what\s+can\s+you\s+help\s+me\s+find)"
+    r"\s+(?:(?:the|a|an)\s+)?"
+    r"(?:(?:right|best|perfect|suitable)\s+)?"
+    r"(?:product|item|thing|something)"
+    r"(?:\s+(?:for\s+me|from|in)\s+(?:the\s+)?(?:catalog|store))?"
+    r"\s*[?.!]*\s*$",
+    re.IGNORECASE,
+)
+
+def is_vague_shopping_request(message: str) -> bool:
+    return bool(_VAGUE_SHOPPING_REQUEST_RE.fullmatch(message))
+
+def build_shopping_clarification() -> dict:
+    return {
+        "answer": (
+            "Hi! I'd be happy to help you find something. "
+            "What are you looking to buy today? Tell me a product or category, "
+            "such as bread, a phone, or a laptop."
+        ),
+        "tool_trace": [],
+        "products": [],
+        "model": "ShopMate",
+        "iterations": 0,
+    }
+
+def normalize_tool_calls_for_intent(tool_calls: list[dict], message: str) -> list[dict]:
+    if is_comparison_request(message):
+        return tool_calls
+
+    normalized = []
+    for call in tool_calls:
+        function = call.get("function", {})
+        if function.get("name") != "compare_products":
+            normalized.append(call)
+            continue
+        normalized.append({
+            **call,
+            "function": {
+                **function,
+                "name": "search_products",
+                "arguments": {"query": message},
+            },
+        })
+    return normalized
+
+def normalize_search_arguments_for_intent(arguments: dict, message: str) -> dict:
+    normalized = dict(arguments)
+    lowered = message.lower()
+    has_budget = re.search(
+        r"\b(?:under|below|less\s+than|up\s+to|maximum|max|budget|within)\b.{0,24}\d"
+        r"|\b\d[\d,]*(?:\.\d+)?\s*(?:aed|dhs|dirhams?)\b",
+        lowered,
+    )
+    if not has_budget:
+        normalized.pop("max_price", None)
+    if not re.search(r"\b(?:in\s+stock|available|availability|stock)\b", lowered):
+        normalized.pop("in_stock", None)
+    brand = str(normalized.get("brand", "")).strip()
+    if brand and brand.casefold() not in lowered:
+        normalized.pop("brand", None)
+    return normalized
+
+def build_offline_comparison(message: str, session_id: str, db: Session) -> dict:
+    arguments = {"query": message}
+    result = execute_tool("compare_products", arguments, db, session_id)
+    products = result.get("products", []) if isinstance(result, dict) else []
+    answer = (
+        "Ollama is unavailable, so I compared matching products directly from the catalog."
+        if len(products) >= 2
+        else "Ollama is unavailable, and I couldn't find enough matching products in the catalog to compare."
+    )
+    trace = [{"tool": "compare_products", "arguments": arguments, "result": result}]
+    return {
+        "answer": answer,
+        "tool_trace": trace,
+        "products": products,
+        "model": "catalog fallback",
+        "iterations": 0,
+    }
+
+def build_catalog_comparison(message: str, session_id: str, db: Session) -> dict:
+    arguments = {"query": message}
+    result = execute_tool("compare_products", arguments, db, session_id)
+    products = result.get("products", []) if isinstance(result, dict) else []
+    answer = "" if len(products) >= 2 else "I couldn't find enough matching products in the catalog to compare."
+    return {
+        "answer": answer,
+        "tool_trace": [{"tool": "compare_products", "arguments": arguments, "result": result}],
+        "products": products,
+        "model": "catalog",
+        "iterations": 1,
+    }
 
 def is_bundle_request(message: str) -> bool:
     return bool(_BUNDLE_REQUEST_RE.search(message))
@@ -457,6 +585,17 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
     if is_bundle_request(message):
         return await run_bundle_workflow(message, db)
 
+    if is_comparison_request(message):
+        return build_catalog_comparison(message, session_id, db)
+
+    if is_vague_shopping_request(message):
+        return build_shopping_clarification()
+
+    if is_add_to_cart_request(message):
+        direct_add = direct_cart_add_response(message, session_id, db)
+        if direct_add:
+            return direct_add
+
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         *format_history(history),
@@ -515,6 +654,9 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
                         "iterations": iteration + 1,
                     }
 
+            tool_calls = normalize_tool_calls_for_intent(tool_calls, message)
+            if tool_calls:
+                assistant_message["tool_calls"] = tool_calls
             messages.append(assistant_message)
 
             for call in tool_calls:
@@ -527,6 +669,8 @@ async def run_agent(message: str, session_id: str, db: Session, history: list | 
                     except json.JSONDecodeError:
                         arguments = {}
 
+                if name == "search_products":
+                    arguments = normalize_search_arguments_for_intent(arguments, message)
                 if name in ("add_to_cart", "get_product_details", "check_availability"):
                     arguments["product_id"] = resolve_target_product_id(arguments.get("product_id"), trace, history, message)
 
@@ -589,6 +733,30 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
         except Exception as exc:
             yield f"data: {json.dumps({'type': 'error', 'error': f'{type(exc).__name__}: {exc}'})}\n\n"
         return
+
+    if is_comparison_request(message):
+        completion = build_catalog_comparison(message, session_id, db)
+        entry = completion["tool_trace"][0]
+        yield f"data: {json.dumps({'type': 'tool_start', 'tool': entry['tool'], 'arguments': entry['arguments']})}\n\n"
+        yield f"data: {json.dumps({'type': 'tool_end', 'tool': entry['tool'], 'arguments': entry['arguments'], 'result': entry['result']})}\n\n"
+        yield f"data: {json.dumps({'type': 'done', **completion})}\n\n"
+        return
+
+    if is_vague_shopping_request(message):
+        completion = build_shopping_clarification()
+        yield f"data: {json.dumps({'type': 'token', 'content': completion['answer']})}\n\n"
+        yield f"data: {json.dumps({'type': 'done', **completion})}\n\n"
+        return
+
+    if is_add_to_cart_request(message):
+        direct_add = direct_cart_add_response(message, session_id, db)
+        if direct_add:
+            entry = direct_add["tool_trace"][0]
+            yield f"data: {json.dumps({'type': 'tool_start', 'tool': entry['tool'], 'arguments': entry['arguments']})}\n\n"
+            yield f"data: {json.dumps({'type': 'tool_end', 'tool': entry['tool'], 'arguments': entry['arguments'], 'result': entry['result']})}\n\n"
+            yield f"data: {json.dumps({'type': 'token', 'content': direct_add['answer']})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', **direct_add})}\n\n"
+            return
 
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -660,6 +828,7 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
                         yield f"data: {json.dumps({'type': 'reset_content'})}\n\n"
                         assistant_content = ""
 
+                tool_calls = normalize_tool_calls_for_intent(tool_calls, message)
                 asst_message = {"role": "assistant"}
                 if assistant_content:
                     asst_message["content"] = assistant_content
@@ -686,6 +855,8 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
                         except json.JSONDecodeError:
                             arguments = {}
 
+                    if name == "search_products":
+                        arguments = normalize_search_arguments_for_intent(arguments, message)
                     if name in ("add_to_cart", "get_product_details", "check_availability"):
                         arguments["product_id"] = resolve_target_product_id(arguments.get("product_id"), trace, history, message)
 
@@ -725,6 +896,17 @@ async def run_agent_stream(message: str, session_id: str, db: Session, history: 
             yield f"data: {json.dumps({'type': 'token', 'content': limit_text})}\n\n"
             yield f"data: {json.dumps({'type': 'done', 'answer': limit_text, 'tool_trace': trace, 'products': list(collected_products.values()), 'model': OLLAMA_MODEL, 'iterations': MAX_TOOL_ITERATIONS, 'limit_reached': True})}\n\n"
 
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        if is_comparison_request(message):
+            logger.warning("Ollama is unreachable; comparing products directly from the catalog.")
+            completion = build_offline_comparison(message, session_id, db)
+            entry = completion["tool_trace"][0]
+            yield f"data: {json.dumps({'type': 'tool_start', 'tool': entry['tool'], 'arguments': entry['arguments']})}\n\n"
+            yield f"data: {json.dumps({'type': 'tool_end', **entry})}\n\n"
+            yield f"data: {json.dumps({'type': 'token', 'content': completion['answer']})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', **completion})}\n\n"
+            return
+        yield f"data: {json.dumps({'type': 'error', 'error': f'{type(exc).__name__}: {exc}'})}\n\n"
     except Exception as exc:
         import traceback
         traceback.print_exc()

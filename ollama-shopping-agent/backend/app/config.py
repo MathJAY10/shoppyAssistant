@@ -15,10 +15,10 @@ DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "sqlite:///./shopping.db",
 )
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:18080").rstrip("/")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:latest")
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = os.getenv("OLLAMA_CHAT_MODEL", os.getenv("OLLAMA_MODEL", "qwen2.5:7b"))
 OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "120"))
-MAX_TOOL_ITERATIONS = int(os.getenv("MAX_TOOL_ITERATIONS", "6"))
+MAX_TOOL_ITERATIONS = int(os.getenv("MAX_TOOL_ITERATIONS", "5"))
 OLLAMA_EMBEDDING_MODEL = os.getenv("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text")
 OLLAMA_EMBEDDING_DIMENSIONS = int(os.getenv("OLLAMA_EMBEDDING_DIMENSIONS", "768"))
 OLLAMA_EMBEDDING_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_EMBEDDING_TIMEOUT_SECONDS", "60"))

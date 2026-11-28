@@ -1,6 +1,7 @@
 import asyncio
 import json
 import pytest
+import httpx
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.database import Base
@@ -11,10 +12,17 @@ from app.catalog import combine_hybrid_results, product_dict
 from app.agent import (
     build_verified_bundle_response,
     extract_bundle_budget,
+    extract_cart_item_query,
     grounded_single_search_answer,
+    is_comparison_request,
     is_bundle_request,
+    is_vague_shopping_request,
+    normalize_search_arguments_for_intent,
+    normalize_tool_calls_for_intent,
     normalize_bundle_components,
+    run_agent,
     run_bundle_workflow,
+    run_agent_stream,
 )
 
 @pytest.fixture
@@ -61,6 +69,55 @@ def test_bundle_request_detection_and_budget_parsing():
     assert extract_bundle_budget("I need an entire work from home office setup under AED 10,000") == 10000
     assert extract_bundle_budget("Build a setup under 100,000") == 100000
     assert extract_bundle_budget("Show me a chair") is None
+
+def test_cart_item_query_extracts_named_items_but_not_vague_references():
+    assert extract_cart_item_query("can u add bread in cart") == "bread"
+    assert extract_cart_item_query("Add bread to my cart, please") == "bread"
+    assert extract_cart_item_query("buy a loaf of bread") == "a loaf of bread"
+    assert extract_cart_item_query("can you add it to cart") is None
+
+def test_direct_cart_add_uses_named_catalog_item_not_stale_history(db_session, monkeypatch):
+    async def unexpected_ollama_call(*args, **kwargs):
+        pytest.fail("A named add-to-cart request should not need an Ollama call")
+
+    monkeypatch.setattr("app.agent.httpx.AsyncClient", unexpected_ollama_call)
+    history = [
+        {"role": "assistant", "content": "Added Logitech combo P8004 to your cart."},
+    ]
+
+    result = asyncio.run(
+        run_agent("can u add bread in cart", "bread_direct_add", db_session, history)
+    )
+
+    assert result["tool_trace"][0]["tool"] == "add_to_cart"
+    assert result["tool_trace"][0]["arguments"]["product_id"] == "bread"
+    assert result["tool_trace"][0]["result"]["product"]["id"] == "P7001"
+    assert "Artisan Fresh Sourdough Bread Loaf" in result["answer"]
+
+def test_streaming_direct_cart_add_uses_named_catalog_item(db_session, monkeypatch):
+    async def unexpected_ollama_call(*args, **kwargs):
+        pytest.fail("A named add-to-cart request should not need an Ollama call")
+
+    monkeypatch.setattr("app.agent.httpx.AsyncClient", unexpected_ollama_call)
+
+    async def collect_events():
+        return [
+            json.loads(line[6:])
+            async for chunk in run_agent_stream(
+                "add bread to cart",
+                "bread_stream_add",
+                db_session,
+                history=[{"role": "assistant", "content": "Logitech combo P8004"}],
+            )
+            for line in chunk.splitlines()
+            if line.startswith("data: ")
+        ]
+
+    events = asyncio.run(collect_events())
+    done = next(event for event in events if event["type"] == "done")
+
+    assert done["tool_trace"][0]["result"]["product"]["id"] == "P7001"
+    assert "Artisan Fresh Sourdough Bread Loaf" in done["answer"]
 
 def test_bundle_components_are_normalized_and_deduplicated():
     components = normalize_bundle_components({
@@ -280,6 +337,122 @@ def test_compare_samsung_and_apple_phones(db_session):
     brands = {p["brand"] for p in result["products"]}
     assert "Samsung" in brands
     assert "Apple" in brands
+
+def test_comparison_request_uses_catalog_tool_without_llm_text(db_session, monkeypatch):
+    async def unexpected_ollama_call(*args, **kwargs):
+        pytest.fail("A comparison should be rendered from the catalog tool result")
+
+    monkeypatch.setattr("app.agent.httpx.AsyncClient", unexpected_ollama_call)
+
+    result = asyncio.run(
+        run_agent("Compare Samsung phone and Apple phone", "test_session", db_session)
+    )
+    brands = {product["brand"] for product in result["products"]}
+
+    assert result["answer"] == ""
+    assert result["tool_trace"][0]["tool"] == "compare_products"
+    assert {"Samsung", "Apple"} <= brands
+
+def test_streaming_comparison_returns_only_catalog_comparison(db_session, monkeypatch):
+    async def unexpected_ollama_call(*args, **kwargs):
+        pytest.fail("A comparison should be rendered from the catalog tool result")
+
+    monkeypatch.setattr("app.agent.httpx.AsyncClient", unexpected_ollama_call)
+
+    async def collect_events():
+        return [
+            json.loads(line[6:])
+            async for chunk in run_agent_stream(
+                "Compare Samsung phone and Apple phone",
+                "test_session",
+                db_session,
+            )
+            for line in chunk.splitlines()
+            if line.startswith("data: ")
+        ]
+
+    events = asyncio.run(collect_events())
+    done = next(event for event in events if event["type"] == "done")
+    brands = {product["brand"] for product in done["products"]}
+
+    assert done["model"] == "catalog"
+    assert done["answer"] == ""
+    assert done["tool_trace"][0]["tool"] == "compare_products"
+    assert {"Samsung", "Apple"} <= brands
+
+def test_comparison_intent_detection():
+    assert is_comparison_request("Compare Samsung phones and Apple iPhones")
+    assert is_comparison_request("Samsung vs Apple phones")
+    assert not is_comparison_request("Show me a Samsung phone")
+
+def test_vague_shopping_request_asks_clarifying_question_without_search(db_session, monkeypatch):
+    async def unexpected_ollama_call(*args, **kwargs):
+        pytest.fail("A vague shopping prompt should ask for clarification without calling tools")
+
+    monkeypatch.setattr("app.agent.httpx.AsyncClient", unexpected_ollama_call)
+    prompt = "Help me find the right product from the catalog"
+    assert is_vague_shopping_request(prompt)
+    assert not is_vague_shopping_request("Help me find bread")
+
+    result = asyncio.run(run_agent(prompt, "vague_shopping", db_session))
+
+    assert result["tool_trace"] == []
+    assert result["products"] == []
+    assert "What are you looking to buy today?" in result["answer"]
+
+def test_streaming_vague_shopping_request_has_no_product_cards(db_session, monkeypatch):
+    async def unexpected_ollama_call(*args, **kwargs):
+        pytest.fail("A vague shopping prompt should not call Ollama tools")
+
+    monkeypatch.setattr("app.agent.httpx.AsyncClient", unexpected_ollama_call)
+
+    async def collect_events():
+        return [
+            json.loads(line[6:])
+            async for chunk in run_agent_stream(
+                "Help me find the right product from the catalog",
+                "vague_shopping_stream",
+                db_session,
+            )
+            for line in chunk.splitlines()
+            if line.startswith("data: ")
+        ]
+
+    events = asyncio.run(collect_events())
+    done = next(event for event in events if event["type"] == "done")
+
+    assert [event["type"] for event in events] == ["token", "done"]
+    assert done["tool_trace"] == []
+    assert done["products"] == []
+    assert "What are you looking to buy today?" in done["answer"]
+
+def test_non_comparison_request_cannot_execute_comparison_tool():
+    calls = [{
+        "id": "call_wrong_compare",
+        "function": {
+            "name": "compare_products",
+            "arguments": {"query": "Samsung vs Apple"},
+        },
+    }]
+
+    normalized = normalize_tool_calls_for_intent(calls, "suggest me bread")
+
+    assert normalized[0]["function"]["name"] == "search_products"
+    assert normalized[0]["function"]["arguments"] == {"query": "suggest me bread"}
+
+def test_search_tool_cannot_apply_constraints_missing_from_user_request(db_session):
+    arguments = normalize_search_arguments_for_intent(
+        {"query": "bread", "max_price": 10, "brand": "Samsung", "in_stock": True},
+        "suggest me bread",
+    )
+    result = execute_tool("search_products", arguments, db_session, "bread_search")
+
+    assert arguments == {"query": "bread"}
+    assert [product["id"] for product in result["products"]] == ["P7001"]
+    assert normalize_search_arguments_for_intent(
+        {"query": "bread", "max_price": 20},
+        "bread under AED 20",
+    )["max_price"] == 20
 
 def test_compare_with_names_in_product_ids(db_session):
     result = execute_tool("compare_products", {"product_ids": ["Samsung phone", "Apple phone"]}, db_session, "test_session")

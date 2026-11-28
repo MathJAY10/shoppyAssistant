@@ -112,9 +112,6 @@ KNOWN_CATEGORIES = {
     "dock": "Accessories",
     "hub": "Accessories",
     "printer": "Printer",
-    "bread": "Grocery",
-    "butter": "Grocery",
-    "jam": "Grocery",
     "grocery": "Grocery",
 }
 
